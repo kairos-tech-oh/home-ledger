@@ -1,6 +1,7 @@
 <script lang="ts">
   import Breakdown from "./Breakdown.svelte";
   import ChargeList from "./ChargeList.svelte";
+  import SpendingCalendar from "./SpendingCalendar.svelte";
   import {
     ledger,
     localToday,
@@ -173,6 +174,8 @@
     {/each}
   </section>
 
+  <SpendingCalendar charges={report.transactions} start={report.start} end={report.end} />
+
   <p class="note">
     {plural(report.inferredDates, "charge uses", "charges use")} a fallback date.
     {plural(report.undated, "undated charge", "undated charges")}
@@ -217,15 +220,6 @@
     />
   </div>
 
-  <div class="section-head"><h2>Matching charges</h2></div>
-  {#key question}
-    <ChargeList
-      charges={report.transactions}
-      members={report.members}
-      {onchanged}
-      empty="No charges match these dates and status. Try All time or add lines to a reconciliation."
-    />
-  {/key}
   {/if}
 {/if}
 
@@ -264,6 +258,8 @@
         </article>
       {/each}
     </section>
+
+    <SpendingCalendar charges={theirs} start={report.start} end={report.end} />
 
     <div class="breakdowns">
       <Breakdown title="Where it came from" subtitle="Each bucket, and everyday spending" rows={person.buckets} />
