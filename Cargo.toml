@@ -47,6 +47,17 @@ codegen-units = 1
 panic = "abort"
 strip = true
 
+# Full debug info made a local target/ reach 120+ GB, most of it in
+# incremental state and dependency objects. Line tables keep file:line in
+# backtraces and panics for our own crates; dependencies get none, which is
+# rarely stepped into. Set CARGO_PROFILE_DEV_DEBUG=true for a full debugger
+# session. Also shrinks the CI cache, which shares the repo's 10 GB.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
 # The key derivation is slow on purpose, and in an unoptimised development
 # build it would take tens of seconds to unlock. Always build it optimised.
 [profile.dev.package.argon2]
