@@ -203,8 +203,8 @@ pub async fn bank_forget_keys(state: &AppState) -> Answer<BankStatus> {
 
 // -------------------------------------------------------------- connecting
 
-/// Opens a page in the person's own browser. Only Plaid's https pages are
-/// ever passed here.
+/// Opens a page in the person's own browser. Only fixed https pages are ever
+/// passed here: Plaid's, and the project's sponsor page.
 pub fn open_in_browser(url: &str) -> bool {
     if !url.starts_with("https://") {
         return false;

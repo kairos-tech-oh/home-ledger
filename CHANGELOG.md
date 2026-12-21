@@ -10,6 +10,10 @@ described here but have no tags of their own.
 
 ## [Unreleased]
 
+### Added
+- A **Sponsor** button in Settings → About, for anyone who wants to support
+  the project. It opens the sponsor page in the browser.
+
 ## [0.5.0] - 2026-12-20
 
 ### Added

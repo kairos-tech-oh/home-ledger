@@ -59,3 +59,14 @@
     {/if}
   </div>
 </div>
+
+<div class="panel">
+  <p>Support Home Ledger</p>
+  <p class="note">
+    Home Ledger is free, with no ads and no account to sign up for. If it helps your household,
+    a donation helps keep it going. It opens in your browser.
+  </p>
+  <div class="actions">
+    <button onclick={() => updates.sponsor().catch((e) => (error = String(e)))}>♥ Sponsor</button>
+  </div>
+</div>
