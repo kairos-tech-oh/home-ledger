@@ -8,6 +8,7 @@ pub mod layout;
 pub mod lineage;
 pub mod money;
 pub mod records;
+pub mod styles;
 pub mod text;
 pub mod themes;
 

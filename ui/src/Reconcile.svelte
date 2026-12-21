@@ -424,7 +424,7 @@
   .lines {
     margin: 0 0 0.4rem 1.5rem;
     padding-left: 0.6rem;
-    border-left: 1px solid var(--hairline);
+    border-left: var(--line, 1px) solid var(--hairline);
   }
   /* Where the charges are paid from: the spending account, then the buckets. */
   .split {
@@ -440,7 +440,7 @@
     display: flex;
     flex: 0 0 7rem;
     height: 6px;
-    border-radius: 3px;
+    border-radius: calc(3px * var(--round, 1));
     overflow: hidden;
     background: var(--positive);
   }

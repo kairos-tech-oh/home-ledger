@@ -62,8 +62,8 @@
 
 <style>
   .shortfall {
-    border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent);
-    border-radius: 0.4rem;
+    border: var(--line, 1px) solid color-mix(in srgb, var(--warn) 45%, transparent);
+    border-radius: calc(0.4rem * var(--round, 1));
     margin: 0.5rem 0;
     padding: 0.4rem 0.75rem 0.5rem;
   }

@@ -44,9 +44,9 @@
     gap: 0.5rem;
     margin: 0.75rem 0 0;
     padding: 0.55rem 0.8rem;
-    border: 1px solid var(--hairline);
+    border: var(--line, 1px) solid var(--hairline);
     background: var(--raised);
-    border-radius: 0.4rem;
+    border-radius: calc(0.4rem * var(--round, 1));
   }
   .name-it span {
     flex-basis: 100%;

@@ -8,7 +8,7 @@
 // A colour theme is only tokens (see TOKENS) laid over the style as inline
 // custom properties, so a theme made for one style is worn by every style and
 // a token it leaves out keeps the style's own colour.
-import type { ColorTheme, Palette } from "./ledger";
+import type { ColorTheme, PackStyle, Palette, Shape } from "./ledger";
 
 export type Style = "terminal" | "finance" | "trading";
 export type Mode = "light" | "dark" | "system";
@@ -68,7 +68,8 @@ export const TOKENS: Token[] = [
 ];
 
 interface Choice {
-  style: Style;
+  /** A built-in style, or the id of a sponsor pack style. */
+  style: string;
   mode: Mode;
   depth: Depth;
   /** A colour theme's id, or empty for the style's own colours. */
@@ -78,8 +79,13 @@ interface Choice {
 const KEY = "home-ledger.look";
 /** The theme being worn, kept here too so the first paint wears it before the ledger is read. */
 const WORN_KEY = "home-ledger.look-theme";
+const WORN_STYLE_KEY = "home-ledger.look-style";
 const OLD_KEY = "home-ledger.theme";
 const DEFAULT: Choice = { style: "terminal", mode: "dark", depth: "soft", colors: "" };
+
+const PACK_ID = /^[0-9a-f]{32}$/;
+const styleChoice = (value: unknown): string =>
+  typeof value === "string" && PACK_ID.test(value) ? value : oneOf(value, STYLES, DEFAULT.style);
 
 const oneOf = <T extends string>(value: unknown, list: [T, string][], fallback: T): T =>
   list.some(([v]) => v === value) ? (value as T) : fallback;
@@ -90,7 +96,7 @@ function stored(): Choice {
     if (raw) {
       const c = JSON.parse(raw);
       return {
-        style: oneOf(c.style, STYLES, DEFAULT.style),
+        style: styleChoice(c.style),
         mode: oneOf(c.mode, MODES, DEFAULT.mode),
         depth: oneOf(c.depth, DEPTHS, DEFAULT.depth),
         colors: typeof c.colors === "string" ? c.colors : "",
@@ -122,10 +128,21 @@ function storedTheme(): ColorTheme[] {
   }
 }
 
+function storedStyle(): PackStyle[] {
+  try {
+    const s = JSON.parse(localStorage.getItem(WORN_STYLE_KEY) ?? "null");
+    return s && typeof s.id === "string" && typeof s.base === "string" && s.shape ? [s] : [];
+  } catch {
+    return [];
+  }
+}
+
 export const look = $state({
   ...stored(),
   /** Themes kept in the ledger, as last read; until then, the one this device wore. */
   custom: storedTheme(),
+  /** Sponsor pack styles kept in the ledger, as last read; until then, the one this device wore. */
+  styles: storedStyle(),
   /** A theme being edited, worn in place of the chosen colours until it closes. */
   preview: null as ColorTheme | null,
   /** Whether the look is dark right now, whichever way the mode says. */
@@ -135,10 +152,13 @@ export const look = $state({
 function save() {
   const { style, mode, depth, colors } = look;
   const worn = look.custom.find((t) => t.id === colors);
+  const wornStyle = look.styles.find((s) => s.id === style);
   try {
     localStorage.setItem(KEY, JSON.stringify({ style, mode, depth, colors }));
     if (worn) localStorage.setItem(WORN_KEY, JSON.stringify(worn));
     else localStorage.removeItem(WORN_KEY);
+    if (wornStyle) localStorage.setItem(WORN_STYLE_KEY, JSON.stringify(wornStyle));
+    else localStorage.removeItem(WORN_STYLE_KEY);
   } catch {
     // Private windows refuse storage; the choice then lasts the session.
   }
@@ -234,13 +254,76 @@ function wearColors(root: HTMLElement, palette: Palette) {
   }
 }
 
+// ---------------------------------------------------------------- shape
+
+// Local font families only: a style names one of these, never a font of its own.
+export const FONTS: Record<NonNullable<Shape["font"]>, string> = {
+  mono: '"JetBrainsMono Nerd Font", "JetBrains Mono", ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace',
+  sans: 'system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, Cantarell, sans-serif',
+  humanist: '"Gill Sans", "Gill Sans MT", Seravek, "Trebuchet MS", Calibri, "Noto Sans", sans-serif',
+  geometric: 'Futura, "Century Gothic", Avenir, Montserrat, Poppins, "URW Gothic", sans-serif',
+  serif: 'Charter, "Bitstream Charter", "Iowan Old Style", Georgia, "Noto Serif", serif',
+  rounded: 'ui-rounded, "SF Pro Rounded", Nunito, "Varela Round", Quicksand, sans-serif',
+};
+const DENSITY = { compact: 0.8, regular: 1, roomy: 1.25 };
+
+const count = (n: unknown, low: number, high: number) =>
+  typeof n === "number" && Number.isFinite(n) && n >= low && n <= high ? n : null;
+
+/** Every property a shape sets on the root. The stylesheets read the custom ones. */
+function shapeProperties(shape: Shape): [string, string][] {
+  const out: [string, string][] = [];
+  const font = shape.font && FONTS[shape.font];
+  if (font) out.push(["font-family", font]);
+  const size = count(shape.size, 11, 18);
+  if (size !== null) out.push(["font-size", `${size}px`]);
+  const corners = count(shape.corners, 0, 300);
+  if (corners !== null) out.push(["--round", String(corners / 100)]);
+  const density = shape.density && DENSITY[shape.density];
+  if (density) out.push(["--density", String(density)]);
+  const lines = count(shape.lines, 1, 2);
+  if (lines !== null) out.push(["--line", `${lines}px`]);
+  const weight = count(shape.headingWeight, 300, 800);
+  if (weight !== null) out.push(["--heading-weight", String(weight)]);
+  return out;
+}
+
+let shaped: string[] = [];
+
+function wearShape(root: HTMLElement, shape: Shape | null) {
+  for (const name of shaped) root.style.removeProperty(name);
+  shaped = [];
+  delete root.dataset.headings;
+  delete root.dataset.headingWeight;
+  if (!shape) return;
+  for (const [name, value] of shapeProperties(shape)) {
+    root.style.setProperty(name, value);
+    shaped.push(name);
+  }
+  if (shape.headingCase === "upper" || shape.headingCase === "normal") {
+    root.dataset.headings = shape.headingCase;
+  }
+  if (shaped.includes("--heading-weight")) root.dataset.headingWeight = "";
+}
+
+/** The sponsor style being worn, if the chosen style is one. */
+export const packStyle = (): PackStyle | null =>
+  look.styles.find((s) => s.id === look.style) ?? null;
+
+/** The built-in style underneath: the one chosen, or the one a pack style starts from. */
+export function baseStyle(): Style {
+  const base = packStyle()?.base ?? look.style;
+  return oneOf<Style>(base, STYLES, "terminal");
+}
+
 // --------------------------------------------------------------- apply
 
 export function applyTheme() {
   const root = document.documentElement;
   const dark = look.mode === "dark" || (look.mode === "system" && !!prefersDark?.matches);
   look.dark = dark;
-  root.dataset.theme = look.style;
+  root.dataset.theme = baseStyle();
+  wearShape(root, packStyle()?.shape ?? null);
   root.dataset.mode = dark ? "dark" : "light";
   root.dataset.depth = look.depth;
   const theme = look.preview ?? look.custom.find((t) => t.id === look.colors) ?? null;
@@ -259,7 +342,7 @@ function choose(change: Partial<Choice>) {
   applyTheme();
 }
 
-export const setStyle = (style: Style) => choose({ style });
+export const setStyle = (style: string) => choose({ style });
 export const setMode = (mode: Mode) => choose({ mode });
 export const setDepth = (depth: Depth) => choose({ depth });
 export const setColors = (colors: string) => choose({ colors });
@@ -269,6 +352,13 @@ export const toggleDark = () => choose({ mode: look.dark ? "light" : "dark" });
 /** The ledger's themes, after a read or a save. */
 export function setCustomThemes(themes: ColorTheme[]) {
   look.custom = themes;
+  save();
+  applyTheme();
+}
+
+/** The ledger's sponsor styles, after a read or a check. */
+export function setCustomStyles(styles: PackStyle[]) {
+  look.styles = styles;
   save();
   applyTheme();
 }

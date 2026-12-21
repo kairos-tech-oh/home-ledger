@@ -272,8 +272,8 @@
     padding-right: 0.25rem;
   }
   fieldset {
-    border: 1px solid var(--hairline);
-    border-radius: 0.4rem;
+    border: var(--line, 1px) solid var(--hairline);
+    border-radius: calc(0.4rem * var(--round, 1));
     margin: 0;
     padding: 0.4rem 0.6rem 0.5rem;
     display: grid;
@@ -301,8 +301,8 @@
     width: 1.7rem;
     height: 1.4rem;
     padding: 0;
-    border: 1px solid var(--hairline);
-    border-radius: 0.25rem;
+    border: var(--line, 1px) solid var(--hairline);
+    border-radius: calc(0.25rem * var(--round, 1));
     background: none;
     cursor: pointer;
   }
@@ -317,9 +317,9 @@
     display: grid;
     gap: 0.6rem;
     padding: 0.75rem;
-    border-radius: 0.5rem;
+    border-radius: calc(0.5rem * var(--round, 1));
     background: rgb(var(--ground));
-    border: 1px solid var(--hairline);
+    border: var(--line, 1px) solid var(--hairline);
   }
   .sample .tiles {
     margin: 0;

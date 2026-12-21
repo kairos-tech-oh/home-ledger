@@ -345,8 +345,8 @@
   .table-wrap {
     max-height: 22rem;
     overflow: auto;
-    border: 1px solid var(--hairline);
-    border-radius: 0.35rem;
+    border: var(--line, 1px) solid var(--hairline);
+    border-radius: calc(0.35rem * var(--round, 1));
     margin: 0.5rem 0;
   }
   table {
@@ -358,7 +358,7 @@
   td {
     padding: 0.3rem 0.5rem;
     text-align: left;
-    border-bottom: 1px solid var(--hairline);
+    border-bottom: var(--line, 1px) solid var(--hairline);
     white-space: nowrap;
   }
   th {

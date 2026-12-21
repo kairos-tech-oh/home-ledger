@@ -30,9 +30,10 @@ the tier's name in bold.
 
 > **Balanced Books**
 >
-> Everything in Line Item, plus the supporter theme pack: a set of hand-made
-> colour themes, light and dark, that you import in Settings → Appearance. And
-> a thank you in the notes of the next release.
+> Everything in Line Item, plus the supporter theme pack: hand-made colour
+> themes, light and dark, and styles that change the type, corners and spacing,
+> all brought in from Settings → Appearance as the pack grows. And a thank you
+> in the notes of the next release.
 
 ### $20 · Savings Bucket
 
@@ -68,8 +69,9 @@ Every promise is used once and then done. Nothing is promised for life.
   Patrons ($100 and up) or Supporters ($5 and up). Never use a name taken from
   the payment, and list no one who didn't ask to be. The app picks the list
   up at the next release.
-- **Theme pack:** five themes, kept out of this repository so they stay a
-  thank you rather than a download for everyone. They go in the sponsors-only
+- **Theme pack:** colour themes in `themes/` and styles in `styles/`, kept
+  out of this repository so they stay a thank you rather than a download for
+  everyone. They go in the sponsors-only
   repository below, linked from the $10 and higher tiers' welcome messages.
 - **Release thanks:** a line in the next `CHANGELOG.md` section. Names only
   with permission, as above.
@@ -99,17 +101,62 @@ and its Discussions hold early access and the vote.
 
 Settings → Appearance has a **Sponsor themes** panel
 (`crates/ledger-app/src/sponsor_themes.rs`). A sponsor signs in to GitHub once
-through the Home Ledger GitHub App, then **Check for new sponsor themes** reads
-`themes/` in the theme pack repository and adds new themes and updates changed
-ones. Whether they may read it is GitHub's decision, so the open source code
-gives nothing away.
+through the Home Ledger GitHub App, then **Check for new themes and styles**
+reads `themes/` and `styles/` in the theme pack repository and adds new ones
+and updates changed ones. Whether they may read it is GitHub's decision, so the
+open source code gives nothing away. A pack without a `styles/` folder simply
+has no styles yet.
 
-- Each file's theme id is fixed by its file name, so renaming a file makes it a
-  new theme. Removing a file leaves the theme with everyone who has it.
+- Each file's id is fixed by its file name, so renaming a file makes it a new
+  theme or style. Removing a file leaves it with everyone who has it.
+- Colour themes are listed under Colours; styles under Style, in a "Sponsor
+  styles" group. A colour theme can be worn with any style.
 - The sign-in uses GitHub's device flow, which needs no secret in the app, and
   is limited to the theme repository. It is kept in the keychain and renewed
   when it runs out.
 - The panel is hidden until `CLIENT_ID` in that file is set.
+
+### Writing a style
+
+A style file in `styles/` names a built-in style to start from and a shape laid
+over it. The base supplies the layout and its own colours; a colour theme still
+goes on top. Every field of `shape` is optional, and anything left out keeps
+the base's own:
+
+```json
+{
+  "homeLedgerStyle": 1,
+  "name": "Ledger Paper",
+  "base": "finance",
+  "shape": {
+    "font": "serif",
+    "size": 15,
+    "corners": 150,
+    "density": "roomy",
+    "lines": 1,
+    "headingCase": "upper",
+    "headingWeight": 600
+  }
+}
+```
+
+| Field | Values |
+| --- | --- |
+| `base` | `terminal`, `finance` or `trading` (Terminal if missing) |
+| `font` | `mono`, `sans`, `humanist`, `geometric`, `serif`, `rounded` |
+| `size` | text size in pixels, 11 to 18; everything sized in rem follows it |
+| `corners` | rounding as a percent of the base's, 0 (square) to 300 |
+| `density` | `compact`, `regular` or `roomy`: padding and gaps in the shared layout |
+| `lines` | border width in pixels, 1 or 2 |
+| `headingCase` | `upper` or `normal` |
+| `headingWeight` | 300 to 800, in hundreds |
+
+A value outside these is dropped rather than refused, so a style written for a
+newer version still loads with what this one understands. The file is data
+only: fonts come from a fixed list of families already on the computer, and no
+CSS is ever read from the pack. To try one before publishing it, save it with
+`hl apply` as `{ "op": "style-set", "style": { … } }` against a test ledger
+(`HOME_LEDGER_DIR` set to an empty folder).
 
 ### Creating the GitHub App
 

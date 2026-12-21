@@ -301,10 +301,10 @@
     border-radius: 0;
   }
   .switch button:first-child {
-    border-radius: 0.3rem 0 0 0.3rem;
+    border-radius: calc(0.3rem * var(--round, 1)) 0 0 calc(0.3rem * var(--round, 1));
   }
   .switch button:last-child {
-    border-radius: 0 0.3rem 0.3rem 0;
+    border-radius: 0 calc(0.3rem * var(--round, 1)) calc(0.3rem * var(--round, 1)) 0;
   }
   .switch button.on,
   .person.on {

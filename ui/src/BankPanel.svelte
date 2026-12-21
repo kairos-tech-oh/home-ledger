@@ -402,7 +402,7 @@
     gap: 0.5rem;
   }
   .item {
-    border-top: 1px solid var(--hairline);
+    border-top: var(--line, 1px) solid var(--hairline);
     margin-top: 0.75rem;
     padding-top: 0.75rem;
   }
@@ -420,7 +420,7 @@
   }
   td {
     padding: 0.3rem 0.4rem;
-    border-bottom: 1px solid var(--hairline);
+    border-bottom: var(--line, 1px) solid var(--hairline);
     vertical-align: middle;
   }
   .num {

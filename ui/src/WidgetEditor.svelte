@@ -271,8 +271,8 @@
     color: var(--accent);
   }
   fieldset {
-    border: 1px solid var(--hairline);
-    border-radius: 0.35rem;
+    border: var(--line, 1px) solid var(--hairline);
+    border-radius: calc(0.35rem * var(--round, 1));
     margin: 0.4rem 0;
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));

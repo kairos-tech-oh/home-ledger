@@ -10,6 +10,13 @@ described here but have no tags of their own.
 
 ## [Unreleased]
 
+### Added
+- **Sponsor styles.** The sponsor pack can now hold styles as well as colour
+  themes: a built-in style with its own type, text size, corners, spacing,
+  line weight and headings. They come in with the same check, now **Check for
+  new themes and styles**, and are offered under Style in Settings →
+  Appearance.
+
 ## [0.5.1] - 2026-12-20
 
 ### Added

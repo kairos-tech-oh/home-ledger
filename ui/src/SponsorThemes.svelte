@@ -92,7 +92,10 @@
     busy = true;
     try {
       result = await sponsorThemes.check();
-      if (result.added.length || result.updated.length) onchanged();
+      const r = result;
+      if (r.added.length || r.updated.length || r.addedStyles.length || r.updatedStyles.length) {
+        onchanged();
+      }
     } catch (e) {
       error = String(e);
       await load();
@@ -119,11 +122,11 @@
   <div class="panel settings-card">
     <div class="setting">
       <div class="setting-text">
-        <span class="setting-name">Sponsor themes</span>
+        <span class="setting-name">Sponsor themes and styles</span>
         <p class="note">
-          Colour themes for people who sponsor Home Ledger, and a pack that grows. New and
-          changed ones come in when you check; your own themes are never touched. To change
-          one of these, use Copy as new, since a check puts the pack's colours back.
+          Colour themes and styles for people who sponsor Home Ledger, and a pack that grows.
+          New and changed ones come in when you check; your own themes are never touched. To
+          change a theme, use Copy as new, since a check puts the pack's colours back.
         </p>
       </div>
     </div>
@@ -151,7 +154,7 @@
     {:else if status.signedIn}
       <div class="actions">
         <button onclick={check} disabled={busy}>
-          {busy ? "Checking…" : "Check for new sponsor themes"}
+          {busy ? "Checking…" : "Check for new themes and styles"}
         </button>
         <span class="muted">
           Signed in{status.login ? ` as ${status.login}` : ""}.
@@ -166,16 +169,26 @@
     {/if}
 
     {#if result}
+      {@const changed =
+        result.added.length +
+        result.updated.length +
+        result.addedStyles.length +
+        result.updatedStyles.length}
       <p class="ok theme-msg">
-        {#if result.added.length}Added {result.added.join(", ")}.{/if}
-        {#if result.updated.length}Updated {result.updated.join(", ")}.{/if}
-        {#if !result.added.length && !result.updated.length}
-          You have every sponsor theme ({result.unchanged}).
+        {#if result.added.length}Added the themes {result.added.join(", ")}.{/if}
+        {#if result.updated.length}Updated the themes {result.updated.join(", ")}.{/if}
+        {#if result.addedStyles.length}Added the styles {result.addedStyles.join(", ")}.{/if}
+        {#if result.updatedStyles.length}
+          Updated the styles {result.updatedStyles.join(", ")}.
         {/if}
-        {#if result.added.length}Choose one under Colours above.{/if}
+        {#if !changed}You have everything in the pack ({result.unchanged}).{/if}
+        {#if result.added.length}Choose a theme under Colours above.{/if}
+        {#if result.addedStyles.length}Choose a style under Style above.{/if}
       </p>
       {#if result.skipped.length}
-        <p class="note">Not themes this version can read: {result.skipped.join(", ")}.</p>
+        <p class="note">
+          Not themes or styles this version can read: {result.skipped.join(", ")}.
+        </p>
       {/if}
     {/if}
     {#if error}
@@ -209,7 +222,7 @@
     letter-spacing: 0.15em;
     font-weight: 600;
     padding: 0.2rem 0.6rem;
-    border: 1px solid var(--hairline);
-    border-radius: 6px;
+    border: var(--line, 1px) solid var(--hairline);
+    border-radius: calc(6px * var(--round, 1));
   }
 </style>

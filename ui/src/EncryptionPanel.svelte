@@ -184,8 +184,8 @@
     letter-spacing: 0.06em;
     padding: 0.6rem 0.8rem;
     background: var(--control);
-    border: 1px solid var(--hairline);
-    border-radius: 0.35rem;
+    border: var(--line, 1px) solid var(--hairline);
+    border-radius: calc(0.35rem * var(--round, 1));
     user-select: all;
     word-break: break-all;
   }

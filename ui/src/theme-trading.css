@@ -91,7 +91,7 @@
 
 :root[data-theme="trading"] .app-bar {
   background: var(--surface);
-  padding: 0.6rem 1rem 0.3rem;
+  padding: calc(0.6rem * var(--density, 1)) calc(1rem * var(--density, 1)) calc(0.3rem * var(--density, 1));
 }
 
 :root[data-theme="trading"] .app-bar h1 {
@@ -101,8 +101,8 @@
 
 :root[data-theme="trading"] .nav-row {
   background: var(--surface);
-  padding: 0 1rem;
-  border-bottom: 1px solid var(--hairline);
+  padding: 0 calc(1rem * var(--density, 1));
+  border-bottom: var(--line, 1px) solid var(--hairline);
 }
 
 /* Flat tabs, the open one underlined, as a chart's toolbar is. */
@@ -114,7 +114,7 @@
   border: none;
   border-radius: 0;
   border-bottom: 2px solid transparent;
-  padding: 0.55rem 0.85rem;
+  padding: calc(0.55rem * var(--density, 1)) calc(0.85rem * var(--density, 1));
   color: var(--dim);
   font-weight: 500;
   background: transparent;
@@ -139,16 +139,16 @@
 }
 
 :root[data-theme="trading"] nav .menu {
-  border: 1px solid var(--hairline);
-  border-radius: 0.375rem;
+  border: var(--line, 1px) solid var(--hairline);
+  border-radius: calc(0.375rem * var(--round, 1));
   box-shadow: var(--shadow);
-  padding: 0.25rem 0;
+  padding: calc(0.25rem * var(--density, 1)) 0;
 }
 
 :root[data-theme="trading"] nav .menu button {
   border: none;
   border-radius: 0;
-  padding: 0.45rem 0.9rem;
+  padding: calc(0.45rem * var(--density, 1)) calc(0.9rem * var(--density, 1));
   color: var(--text);
 }
 
@@ -160,8 +160,8 @@
 /* ------------------------------------------------- controls */
 
 :root[data-theme="trading"] button {
-  border-radius: 0.25rem;
-  padding: 0.3rem 0.7rem;
+  border-radius: calc(0.25rem * var(--round, 1));
+  padding: calc(0.3rem * var(--density, 1)) calc(0.7rem * var(--density, 1));
   border-color: var(--hairline);
   color: var(--text);
   font-weight: 500;
@@ -209,19 +209,19 @@
 }
 
 :root[data-theme="trading"] .toggle button:first-child {
-  border-radius: 0.25rem 0 0 0.25rem;
+  border-radius: calc(0.25rem * var(--round, 1)) 0 0 calc(0.25rem * var(--round, 1));
 }
 
 :root[data-theme="trading"] .toggle button:last-child {
-  border-radius: 0 0.25rem 0.25rem 0;
+  border-radius: 0 calc(0.25rem * var(--round, 1)) calc(0.25rem * var(--round, 1)) 0;
   margin-left: -1px;
 }
 
 :root[data-theme="trading"] input,
 :root[data-theme="trading"] select,
 :root[data-theme="trading"] textarea {
-  border-radius: 0.25rem;
-  padding: 0.35rem 0.55rem;
+  border-radius: calc(0.25rem * var(--round, 1));
+  padding: calc(0.35rem * var(--density, 1)) calc(0.55rem * var(--density, 1));
   background-color: rgb(var(--ground));
   border-color: var(--hairline);
 }
@@ -234,7 +234,7 @@
 }
 
 :root[data-theme="trading"] select {
-  padding-right: 1.8rem;
+  padding-right: calc(1.8rem * var(--density, 1));
   background-image: var(--chevron);
   background-repeat: no-repeat;
   background-position: right 0.6rem center;
@@ -243,7 +243,7 @@
 /* -------------------------------------------- panels and figures */
 
 :root[data-theme="trading"] .page {
-  padding: 0.75rem 1rem 2rem;
+  padding: calc(0.75rem * var(--density, 1)) calc(1rem * var(--density, 1)) calc(2rem * var(--density, 1));
 }
 
 :root[data-theme="trading"] .section-head {
@@ -261,16 +261,16 @@
 :root[data-theme="trading"] .panel,
 :root[data-theme="trading"] .widget {
   background: var(--surface);
-  border: 1px solid var(--hairline);
-  border-radius: 0.375rem;
+  border: var(--line, 1px) solid var(--hairline);
+  border-radius: calc(0.375rem * var(--round, 1));
 }
 
 :root[data-theme="trading"] .tiles {
-  gap: 0.5rem;
+  gap: calc(0.5rem * var(--density, 1));
 }
 
 :root[data-theme="trading"] .tile {
-  padding: 0.7rem 0.85rem;
+  padding: calc(0.7rem * var(--density, 1)) calc(0.85rem * var(--density, 1));
 }
 
 :root[data-theme="trading"] .tile-label,
@@ -296,7 +296,7 @@
 }
 
 :root[data-theme="trading"] .card {
-  padding: 0.7rem 0.85rem;
+  padding: calc(0.7rem * var(--density, 1)) calc(0.85rem * var(--density, 1));
 }
 
 :root[data-theme="trading"] .card-figure {
@@ -305,7 +305,7 @@
 }
 
 :root[data-theme="trading"] .widget {
-  padding: 0.8rem 0.9rem;
+  padding: calc(0.8rem * var(--density, 1)) calc(0.9rem * var(--density, 1));
 }
 
 :root[data-theme="trading"] .widget .title {
@@ -326,9 +326,9 @@
 
 :root[data-theme="trading"] .row {
   border: none;
-  border-bottom: 1px solid var(--hairline);
+  border-bottom: var(--line, 1px) solid var(--hairline);
   border-radius: 0;
-  padding: 0.45rem 0.5rem;
+  padding: calc(0.45rem * var(--density, 1)) calc(0.5rem * var(--density, 1));
 }
 
 :root[data-theme="trading"] .row:hover {
@@ -340,9 +340,9 @@
 :root[data-theme="trading"] button.group-head.fold {
   background: var(--surface);
   color: var(--text);
-  border: 1px solid var(--hairline);
-  border-radius: 0.25rem;
-  padding: 0.4rem 0.6rem;
+  border: var(--line, 1px) solid var(--hairline);
+  border-radius: calc(0.25rem * var(--round, 1));
+  padding: calc(0.4rem * var(--density, 1)) calc(0.6rem * var(--density, 1));
   margin-top: 0.75rem;
   font-weight: 600;
 }
@@ -353,8 +353,8 @@
 
 :root[data-theme="trading"] .pill {
   border: none;
-  border-radius: 0.2rem;
-  padding: 0.05rem 0.4rem;
+  border-radius: calc(0.2rem * var(--round, 1));
+  padding: calc(0.05rem * var(--density, 1)) calc(0.4rem * var(--density, 1));
   font-size: 0.72rem;
   font-weight: 600;
   background: color-mix(in srgb, currentColor 16%, transparent);
@@ -364,8 +364,8 @@
 
 :root[data-theme="trading"] .modal {
   background: var(--surface);
-  border: 1px solid var(--hairline);
-  border-radius: 0.375rem;
+  border: var(--line, 1px) solid var(--hairline);
+  border-radius: calc(0.375rem * var(--round, 1));
   box-shadow: var(--shadow);
 }
 

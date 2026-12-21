@@ -218,9 +218,9 @@
   .date {
     position: absolute;
     padding: 3px 6px;
-    border-radius: 3px;
+    border-radius: calc(3px * var(--round, 1));
     background: rgb(var(--ground));
-    border: 1px solid var(--accent);
+    border: var(--line, 1px) solid var(--accent);
     color: var(--text);
     font-size: 10px;
     font-weight: 700;
@@ -241,7 +241,7 @@
     gap: 8px;
   }
   .rate-card {
-    border-radius: 5px;
+    border-radius: calc(5px * var(--round, 1));
     background: rgba(var(--ink), 0.045);
     padding: 8px;
     display: grid;
