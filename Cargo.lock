@@ -2464,6 +2464,7 @@ dependencies = [
 name = "ledger-config"
 version = "0.5.2"
 dependencies = [
+ "base64 0.22.1",
  "directories",
  "keyring",
  "ledger-store",
