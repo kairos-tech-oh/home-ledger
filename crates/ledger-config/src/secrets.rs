@@ -121,9 +121,36 @@ impl Keychain {
         }
     }
 
+    #[cfg(not(target_os = "linux"))]
     fn entry(&self, store_id: &str) -> Result<keyring::Entry, SecretError> {
         keyring::Entry::new(&self.service, store_id).map_err(map_error)
     }
+
+    // The Secret Service (GNOME Keyring, KWallet) survives a reboot.
+    #[cfg(target_os = "linux")]
+    fn lasting(&self, store_id: &str) -> Result<keyring::Entry, keyring::Error> {
+        let credential =
+            keyring::secret_service::SsCredential::new_with_target(None, &self.service, store_id)?;
+        Ok(keyring::Entry::new_with_credential(Box::new(credential)))
+    }
+
+    // The kernel keyring needs no desktop but is emptied at every reboot.
+    #[cfg(target_os = "linux")]
+    fn session(&self, store_id: &str) -> Result<keyring::Entry, SecretError> {
+        let credential =
+            keyring::keyutils::KeyutilsCredential::new_with_target(None, &self.service, store_id)
+                .map_err(map_error)?;
+        Ok(keyring::Entry::new_with_credential(Box::new(credential)))
+    }
+}
+
+// No Secret Service running or reachable, so the session keyring stands in.
+#[cfg(target_os = "linux")]
+fn unreachable(error: &keyring::Error) -> bool {
+    matches!(
+        error,
+        keyring::Error::PlatformFailure(_) | keyring::Error::NoStorageAccess(_)
+    )
 }
 
 fn map_error(error: keyring::Error) -> SecretError {
@@ -142,27 +169,94 @@ impl SecretError {
     }
 }
 
+#[cfg(not(target_os = "linux"))]
 impl Secrets for Keychain {
     fn get(&self, store_id: &str) -> Result<Option<Secret>, SecretError> {
-        match self.entry(store_id)?.get_password() {
-            Ok(raw) => serde_json::from_str(&raw)
-                .map(Some)
-                .map_err(|e| SecretError::Corrupt(e.to_string())),
-            Err(keyring::Error::NoEntry) => Ok(None),
-            Err(e) => Err(map_error(e)),
-        }
+        read(self.entry(store_id)?.get_password())
     }
 
     fn set(&self, store_id: &str, secret: &Secret) -> Result<(), SecretError> {
-        let raw = serde_json::to_string(secret).map_err(|e| SecretError::Corrupt(e.to_string()))?;
-        self.entry(store_id)?.set_password(&raw).map_err(map_error)
+        self.entry(store_id)?
+            .set_password(&encode(secret)?)
+            .map_err(map_error)
     }
 
     fn forget(&self, store_id: &str) -> Result<(), SecretError> {
-        match self.entry(store_id)?.delete_credential() {
-            Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+        delete(&self.entry(store_id)?)
+    }
+}
+
+#[cfg(target_os = "linux")]
+impl Secrets for Keychain {
+    fn get(&self, store_id: &str) -> Result<Option<Secret>, SecretError> {
+        let lasting = self.lasting(store_id).ok();
+        if let Some(entry) = &lasting {
+            match entry.get_password() {
+                Err(keyring::Error::NoEntry) => {}
+                Err(e) if unreachable(&e) => {}
+                other => return read(other),
+            }
+        }
+        let Some(secret) = read(self.session(store_id)?.get_password())? else {
+            return Ok(None);
+        };
+        // Older versions kept it only until reboot: move it somewhere lasting.
+        if let Some(entry) = &lasting
+            && entry.set_password(&encode(&secret)?).is_ok()
+        {
+            let _ = delete(&self.session(store_id)?);
+        }
+        Ok(Some(secret))
+    }
+
+    fn set(&self, store_id: &str, secret: &Secret) -> Result<(), SecretError> {
+        let raw = encode(secret)?;
+        match self.lasting(store_id).and_then(|e| e.set_password(&raw)) {
+            Ok(()) => {
+                let _ = delete(&self.session(store_id)?);
+                Ok(())
+            }
+            Err(e) if unreachable(&e) => {
+                tracing::debug!(error = %e, "no Secret Service; keeping the secret until reboot");
+                self.session(store_id)?
+                    .set_password(&raw)
+                    .map_err(map_error)
+            }
             Err(e) => Err(map_error(e)),
         }
+    }
+
+    fn forget(&self, store_id: &str) -> Result<(), SecretError> {
+        let session = delete(&self.session(store_id)?);
+        match self.lasting(store_id) {
+            Ok(entry) => match delete(&entry) {
+                Err(SecretError::NoKeychain | SecretError::Refused(_)) => session,
+                other => other.and(session),
+            },
+            Err(e) if unreachable(&e) => session,
+            Err(e) => Err(map_error(e)),
+        }
+    }
+}
+
+fn read(result: Result<String, keyring::Error>) -> Result<Option<Secret>, SecretError> {
+    match result {
+        Ok(raw) => serde_json::from_str(&raw)
+            .map(Some)
+            .map_err(|e| SecretError::Corrupt(e.to_string())),
+        Err(keyring::Error::NoEntry) => Ok(None),
+        Err(e) => Err(map_error(e)),
+    }
+}
+
+fn encode(secret: &Secret) -> Result<String, SecretError> {
+    serde_json::to_string(secret).map_err(|e| SecretError::Corrupt(e.to_string()))
+}
+
+fn delete(entry: &keyring::Entry) -> Result<(), SecretError> {
+    match entry.delete_credential() {
+        Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+        Err(e) => Err(map_error(e)),
     }
 }
 
