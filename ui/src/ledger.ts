@@ -713,6 +713,10 @@ export interface PackStyle {
   name: string;
   base: "terminal" | "finance" | "trading";
   shape: Shape;
+  /** Worn always in this mode, for colours that suit only one. */
+  mode?: "light" | "dark";
+  light?: Palette;
+  dark?: Palette;
 }
 
 export type RecordKind =

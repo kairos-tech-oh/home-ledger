@@ -3,6 +3,7 @@
 
 use crate::document::Ledger;
 use crate::text::{plain, valid_id};
+use crate::themes::{Palette, clean_palette};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -15,6 +16,7 @@ pub const BASES: [&str; 3] = ["terminal", "finance", "trading"];
 pub const FONTS: [&str; 6] = ["mono", "sans", "humanist", "geometric", "serif", "rounded"];
 pub const DENSITIES: [&str; 3] = ["compact", "regular", "roomy"];
 pub const HEADING_CASES: [&str; 2] = ["upper", "normal"];
+pub const MODES: [&str; 2] = ["light", "dark"];
 
 /// What a style changes; anything left out keeps the base style's own.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -46,6 +48,14 @@ pub struct Style {
     pub name: String,
     pub base: String,
     pub shape: Shape,
+    /// Worn always in this mode, for a style whose colours suit only one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mode: Option<String>,
+    /// The style's own colours, read like a colour theme's; a chosen theme still wins.
+    #[serde(default, skip_serializing_if = "Palette::is_empty")]
+    pub light: Palette,
+    #[serde(default, skip_serializing_if = "Palette::is_empty")]
+    pub dark: Palette,
 }
 
 fn one_of(raw: Option<&Value>, list: &[&str]) -> Option<String> {
@@ -91,6 +101,9 @@ pub fn clean_style(raw: &Value, make_id: impl FnOnce() -> String) -> Option<Styl
         name,
         base: one_of(obj.get("base"), &BASES).unwrap_or_else(|| BASES[0].to_string()),
         shape: clean_shape(obj.get("shape")),
+        mode: one_of(obj.get("mode"), &MODES),
+        light: clean_palette(obj.get("light")),
+        dark: clean_palette(obj.get("dark")),
     })
 }
 
@@ -171,6 +184,23 @@ mod tests {
         let styles = ledger.styles();
         assert_eq!(styles.len(), 1);
         assert_eq!(styles[0].name, "One");
+    }
+
+    #[test]
+    fn a_style_carries_its_own_colours_and_mode() {
+        let style = clean_style(
+            &json!({ "name": "Study", "mode": "dark", "dark": { "ground": "#141B2D", "accent": "red" },
+                     "light": "nonsense" }),
+            || ID.into(),
+        )
+        .unwrap();
+        assert_eq!(style.mode.as_deref(), Some("dark"));
+        assert_eq!(style.dark.len(), 1);
+        assert_eq!(style.dark["ground"], "#141b2d");
+        assert!(style.light.is_empty());
+        let plain = clean_style(&json!({ "name": "P", "mode": "dusk" }), || ID.into()).unwrap();
+        assert_eq!(plain.mode, None);
+        assert!(!serde_json::to_string(&plain).unwrap().contains("light"));
     }
 
     #[test]

@@ -151,6 +151,12 @@ the base's own:
 | `headingCase` | `upper` or `normal` |
 | `headingWeight` | 300 to 800, in hundreds |
 
+A style can also carry its own colours, as `light` and `dark` maps with the
+same tokens as a colour theme, and a `mode` of `light` or `dark` for a style
+whose colours suit only one. A style with a `mode` is always worn in it, and
+the light-or-dark switch waits until another style is chosen. A colour theme
+chosen under Colours still wins over a style's own colours.
+
 A value outside these is dropped rather than refused, so a style written for a
 newer version still loads with what this one understands. The file is data
 only: fonts come from a fixed list of families already on the computer, and no
