@@ -95,3 +95,19 @@ fn missing_package_tool() -> Option<&'static str> {
 pub fn app_version<R: Runtime>(app: AppHandle<R>) -> String {
     app.package_info().version.to_string()
 }
+
+/// Where a donation goes. Fixed here rather than passed in, so the page can
+/// ask for this one link to be opened and nothing else.
+pub const SPONSOR_URL: &str = "https://github.com/sponsors/kairos-tech-oh";
+
+/// Opens the sponsor page in the person's own browser, for the About section.
+#[tauri::command]
+pub fn open_sponsor_page() -> Result<(), String> {
+    if ledger_app::bank::open_in_browser(SPONSOR_URL) {
+        Ok(())
+    } else {
+        Err(format!(
+            "could not open a browser; the page is {SPONSOR_URL}"
+        ))
+    }
+}

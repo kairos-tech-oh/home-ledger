@@ -15,4 +15,6 @@ export const updates = {
   /** Installs what the last check offered, then the app restarts. */
   install: () => invoke<void>("update_install"),
   version: () => invoke<string>("app_version"),
+  /** Opens the project's sponsor page in the browser. */
+  sponsor: () => invoke<void>("open_sponsor_page"),
 };

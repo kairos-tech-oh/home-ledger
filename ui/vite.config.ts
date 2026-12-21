@@ -5,6 +5,8 @@ import { svelte } from "@sveltejs/vite-plugin-svelte";
 export default defineConfig({
   plugins: [svelte()],
   clearScreen: false,
-  server: { port: 5173, strictPort: true },
+  // The repository root is allowed for SUPPORTERS.md, which the About
+  // section reads.
+  server: { port: 5173, strictPort: true, fs: { allow: [".."] } },
   build: { target: "es2022", sourcemap: false },
 });

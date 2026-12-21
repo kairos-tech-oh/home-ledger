@@ -87,6 +87,7 @@ pub fn run() {
             updates::update_check,
             updates::update_install,
             updates::app_version,
+            updates::open_sponsor_page,
         ])
         .run(tauri::generate_context!())
         .expect("failed to start Home Ledger");
