@@ -320,14 +320,19 @@ export function baseStyle(): Style {
 
 export function applyTheme() {
   const root = document.documentElement;
-  const dark = look.mode === "dark" || (look.mode === "system" && !!prefersDark?.matches);
+  const pack = packStyle();
+  const dark = pack?.mode
+    ? pack.mode === "dark"
+    : look.mode === "dark" || (look.mode === "system" && !!prefersDark?.matches);
   look.dark = dark;
   root.dataset.theme = baseStyle();
-  wearShape(root, packStyle()?.shape ?? null);
+  wearShape(root, pack?.shape ?? null);
   root.dataset.mode = dark ? "dark" : "light";
   root.dataset.depth = look.depth;
+  // A chosen colour theme wins; otherwise a sponsor style wears its own colours.
   const theme = look.preview ?? look.custom.find((t) => t.id === look.colors) ?? null;
-  if (theme) wearColors(root, dark ? theme.dark : theme.light);
+  const palette = theme ? (dark ? theme.dark : theme.light) : dark ? pack?.dark : pack?.light;
+  if (palette && Object.keys(palette).length) wearColors(root, palette);
   else clearColors(root);
 }
 

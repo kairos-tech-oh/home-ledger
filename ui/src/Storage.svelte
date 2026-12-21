@@ -5,6 +5,7 @@
     STYLES,
     baseStyle,
     look,
+    packStyle,
     readThemeFile,
     setColors,
     setCustomStyles,
@@ -482,6 +483,9 @@
                 Device follows this computer's own setting. The sun or moon beside Sync
                 switches it in one click.
               </p>
+              {#if packStyle()?.mode}
+                <p class="note">This style is always {packStyle()?.mode}.</p>
+              {/if}
             </div>
             <div class="setting-control toggle segmented" role="group" aria-labelledby="mode-label">
               {#each MODES as [value, label] (value)}
