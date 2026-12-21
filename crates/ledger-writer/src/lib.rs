@@ -16,6 +16,7 @@ pub mod import;
 mod layout;
 pub mod reconcile;
 mod retirement;
+mod reviews;
 mod styles;
 mod templates;
 mod themes;
@@ -261,6 +262,13 @@ pub enum Op {
     StyleDelete {
         id: String,
     },
+    /// Keep an AI review of the ledger; the oldest goes once there are too many.
+    ReviewAdd {
+        review: Value,
+    },
+    ReviewDelete {
+        id: String,
+    },
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -365,6 +373,8 @@ impl Writer {
             Op::ThemeDelete { id } => self.theme_delete(ledger, id)?,
             Op::StyleSet { style } => self.style_set(ledger, style)?,
             Op::StyleDelete { id } => self.style_delete(ledger, id)?,
+            Op::ReviewAdd { review } => self.review_add(ledger, review)?,
+            Op::ReviewDelete { id } => self.review_delete(ledger, id)?,
         };
         // A line kept as a share of income follows the income, whichever
         // edit moved it, and the history says so.

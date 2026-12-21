@@ -13,6 +13,7 @@
   import Reconcile from "./Reconcile.svelte";
   import Goals from "./Goals.svelte";
   import Planning from "./Planning.svelte";
+  import AiReview from "./AiReview.svelte";
   import Spending from "./Spending.svelte";
   import Dashboard from "./Dashboard.svelte";
   import NavMenu from "./NavMenu.svelte";
@@ -62,6 +63,7 @@
       pages: [
         ["goals", "Goals"],
         ["planning", "Planning"],
+        ["aireview", "AI Review"],
       ],
     },
     {
@@ -77,6 +79,8 @@
     (g): readonly (readonly [Tab, string])[] => g.pages,
   );
   let tab = $state<Tab>("dashboard");
+  // Where Settings opens when another page sends the person there.
+  let settingsStart = $state("general");
 
   function open(page: string) {
     const found = tabs.find(([value]) => value === page);
@@ -266,7 +270,7 @@
 
 {#if !firstRun && !locked && !guiding}
   <div class="nav-row">
-    <NavMenu {groups} current={tab} onchoose={(page) => (tab = page)} />
+    <NavMenu {groups} current={tab} onchoose={(page) => { settingsStart = "general"; tab = page; }} />
   </div>
 {/if}
 
@@ -304,7 +308,7 @@
   {#if guiding && view}
     <Welcome {view} {overview} onchanged={load} onfinish={endGuide} />
   {:else if tab === "storage" && setup}
-    <Storage {setup} {stores} {firstRun} onchanged={(next) => { setup = next; load(); }} />
+    <Storage {setup} {stores} {firstRun} start={settingsStart} onchanged={(next) => { setup = next; load(); }} />
   {:else if tab === "dashboard"}
     <Dashboard {revision} onchanged={load} onopen={open} />
   {:else if tab === "accounts" && view}
@@ -365,6 +369,8 @@
     <Spending {revision} onchanged={load} />
   {:else if tab === "planning"}
     <Planning {revision} />
+  {:else if tab === "aireview"}
+    <AiReview {revision} onsetup={() => { settingsStart = "ai"; tab = "storage"; }} />
   {:else if tab === "history"}
     <History />
   {/if}

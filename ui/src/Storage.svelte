@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import {
     DEPTHS,
     MODES,
@@ -21,6 +22,7 @@
   import Modal from "./Modal.svelte";
   import { ledger as ledgerApi, type ColorTheme } from "./ledger";
   import PriceKey from "./PriceKey.svelte";
+  import AiSettings from "./AiSettings.svelte";
   import BankPanel from "./BankPanel.svelte";
   import SnapshotImport from "./SnapshotImport.svelte";
   import About from "./About.svelte";
@@ -35,12 +37,15 @@
     stores = [],
     onchanged,
     firstRun = false,
+    start = "general",
   }: {
     setup: Setup;
     /// Live health, which the configuration alone cannot tell you.
     stores?: StoreStatus[];
     onchanged: (next: Setup) => void;
     firstRun?: boolean;
+    /** The section to open on, such as "ai" when another page sends the person here. */
+    start?: string;
   } = $props();
 
   function healthOf(id: string): StoreStatus["health"] | null {
@@ -233,11 +238,15 @@
     ["storage", "Storage"],
     ["security", "Security"],
     ["connections", "Connections"],
+    ["ai", "AI review"],
     ["data", "Data"],
     ["about", "About"],
   ] as const;
   type Section = (typeof SECTIONS)[number][0];
-  let section = $state<Section>("general");
+  // Read once: the section is the person's to change after that.
+  let section = $state<Section>(
+    untrack(() => SECTIONS.find(([id]) => id === start)?.[0] ?? "general"),
+  );
 
   function show(next: Section) {
     section = next;
@@ -698,6 +707,8 @@
       {:else if section === "connections"}
         <BankPanel />
         <PriceKey />
+      {:else if section === "ai"}
+        <AiSettings />
       {:else if section === "data"}
         <SnapshotImport />
       {:else if section === "about"}

@@ -58,6 +58,12 @@ A store that cannot promise a real compare-and-swap is not allowed to be the
 primary by default, because a fallback chain that treats a network share and an
 S3 bucket as equivalent will quietly lose writes on the share.
 
+Nothing leaves the machine for an outside service unless you connect one: share
+prices from Finnhub, bank connections through Plaid
+([docs/BANK-CONNECTIONS.md](docs/BANK-CONNECTIONS.md)), or an AI review from
+Anthropic, OpenAI, Google or a local model, which sends a copy of your figures
+with names replaced ([docs/AI-REVIEW.md](docs/AI-REVIEW.md)).
+
 ## From the command line
 
 `hl` reads and changes the same ledger from a terminal or a script, through the

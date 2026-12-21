@@ -5,7 +5,7 @@ pub mod aws;
 pub mod config;
 pub mod secrets;
 
-pub use config::{Config, ConfigError, Settings, StoreConfig};
+pub use config::{AiSettings, Config, ConfigError, Settings, StoreConfig};
 pub use secrets::{Keychain, Secret, SecretError, Secrets};
 
 use directories::ProjectDirs;

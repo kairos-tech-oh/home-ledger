@@ -6,6 +6,7 @@
 //! them directly, and the phone app will do the same as the desktop. Keeping
 //! them here, rather than in any one of those, is what makes the three agree.
 
+pub mod ai_review;
 pub mod audit;
 pub mod bank;
 pub mod bucket_detail;

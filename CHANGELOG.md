@@ -10,6 +10,20 @@ described here but have no tags of their own.
 
 ## [Unreleased]
 
+## [0.5.4] - 2026-12-21
+
+### Added
+- **AI Review**, under Plans. Connect Claude, OpenAI or Gemini with your own
+  API key, or a local model through Ollama or LM Studio, and get a Financial
+  Literacy score out of 100 with a score for each of six areas and the changes
+  that would raise it most. The app works out the figures and the model judges
+  them against a fixed rubric, so scores stay steady from run to run. Names of
+  people, institutions, accounts and payees are replaced before anything is
+  sent, and the whole request is shown before the first review. Reviews are
+  kept in the ledger, so the score can be followed over time.
+- **Settings → AI review**: the provider, model, keys (in the keychain), and
+  an editable base prompt. See docs/AI-REVIEW.md.
+
 ## [0.5.3] - 2026-12-21
 
 ### Fixed
