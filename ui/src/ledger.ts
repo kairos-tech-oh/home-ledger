@@ -23,6 +23,8 @@ export interface AccountView {
   secures: string;
   /** Buckets kept here; above zero, the total is their cash. */
   bucketCount: number;
+  /** Whether this account holds cash that buckets can be kept in. */
+  holdsCash: boolean;
 }
 
 export interface BucketView {

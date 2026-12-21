@@ -973,7 +973,9 @@ impl Writer {
 }
 
 /// Whether a bucket's money can be kept in this account.
-fn holds_money(account: &ledger_domain::records::Account) -> bool {
+/// Whether an account holds cash that buckets can be kept in: not a debt,
+/// and not a property or vehicle.
+pub fn holds_money(account: &ledger_domain::records::Account) -> bool {
     !account.is_liability() && !account.can_secure_a_loan()
 }
 

@@ -56,6 +56,8 @@ pub struct AccountView {
     /// How many buckets are kept here. Above zero, the total is their cash
     /// and cannot be typed.
     pub bucket_count: usize,
+    /// Whether this account holds cash that buckets can be kept in.
+    pub holds_cash: bool,
 }
 
 #[derive(Serialize)]
@@ -490,6 +492,7 @@ fn accounts_of(doc: &Ledger) -> Vec<AccountView> {
                 debts: amount(debts),
                 debt_count: account.debts.len(),
                 net: amount(net),
+                holds_cash: ledger_writer::holds_money(account),
                 bucket_count: if ledger_writer::bucket_sum(doc, account).is_some() {
                     doc.buckets
                         .iter()
