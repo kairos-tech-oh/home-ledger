@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { keepLayout, layoutOf, type Layout } from "./layout";
   import Modal from "./Modal.svelte";
   import {
     frequencies,
@@ -31,7 +32,7 @@
   let busy = $state(false);
   let error = $state("");
   let confirmDelete = $state<IncomeView | null>(null);
-  let view = $state<"cards" | "table">("table");
+  let view = $state<Layout>(layoutOf("income", "table"));
 
   const open = $derived(adding || editing !== null || confirmDelete !== null);
 
@@ -127,8 +128,8 @@
   <h2>{income.length} streams</h2>
   <div class="controls">
     <div class="toggle">
-      <button class:on={view === "cards"} onclick={() => (view = "cards")}>Cards</button>
-      <button class:on={view === "table"} onclick={() => (view = "table")}>Table</button>
+      <button class:on={view === "cards"} onclick={() => (view = keepLayout("income", "cards"))}>Cards</button>
+      <button class:on={view === "table"} onclick={() => (view = keepLayout("income", "table"))}>Table</button>
     </div>
     {#if !open}
       <button onclick={() => edit(null)} disabled={busy}>+ Stream</button>

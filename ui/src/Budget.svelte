@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { keepLayout, layoutOf, type Layout } from "./layout";
   import Modal from "./Modal.svelte";
   import { SvelteSet } from "svelte/reactivity";
   import TypesPanel from "./TypesPanel.svelte";
@@ -38,7 +39,7 @@
   let busy = $state(false);
   let error = $state("");
   let confirmDelete = $state<BudgetView | null>(null);
-  let view = $state<"cards" | "table">("table");
+  let view = $state<Layout>(layoutOf("budget", "table"));
   let managingTypes = $state(false);
   let managingTemplates = $state(false);
 
@@ -193,8 +194,8 @@
   <h2>Monthly budget</h2>
   <div class="controls">
     <div class="toggle">
-      <button class:on={view === "cards"} onclick={() => (view = "cards")}>Cards</button>
-      <button class:on={view === "table"} onclick={() => (view = "table")}>Table</button>
+      <button class:on={view === "cards"} onclick={() => (view = keepLayout("budget", "cards"))}>Cards</button>
+      <button class:on={view === "table"} onclick={() => (view = keepLayout("budget", "table"))}>Table</button>
     </div>
     <button onclick={() => (managingTypes = !managingTypes)}>Types</button>
     <button onclick={() => (managingTemplates = !managingTemplates)}>Templates</button>

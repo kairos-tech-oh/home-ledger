@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { keepLayout, layoutOf, type Layout } from "./layout";
   import BucketDetail from "./BucketDetail.svelte";
   import {
     ledger,
@@ -90,7 +91,7 @@
   let confirmDelete = $state<BucketView | null>(null);
   let busy = $state(false);
   let error = $state("");
-  let view = $state<"cards" | "table">("cards");
+  let view = $state<Layout>(layoutOf("buckets", "cards"));
 
   let name = $state("");
   let target = $state("");
@@ -310,8 +311,8 @@
   <h2>{buckets.length} buckets</h2>
   <div class="controls">
     <div class="toggle">
-      <button class:on={view === "cards"} onclick={() => (view = "cards")}>Cards</button>
-      <button class:on={view === "table"} onclick={() => (view = "table")}>Table</button>
+      <button class:on={view === "cards"} onclick={() => (view = keepLayout("buckets", "cards"))}>Cards</button>
+      <button class:on={view === "table"} onclick={() => (view = keepLayout("buckets", "table"))}>Table</button>
     </div>
     <button onclick={() => edit(null)} disabled={busy}>+ Bucket</button>
   </div>

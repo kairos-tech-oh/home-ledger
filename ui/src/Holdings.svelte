@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { keepLayout, layoutOf, type Layout } from "./layout";
   import Modal from "./Modal.svelte";
   import HoldingDetail from "./HoldingDetail.svelte";
   import HoldingForm from "./HoldingForm.svelte";
@@ -119,7 +120,7 @@
   let opened = $state<string | null>(null);
   const showing = $derived(holdings.find((h) => h.id === opened) ?? null);
 
-  let view = $state<"cards" | "table">("table");
+  let view = $state<Layout>(layoutOf("holdings", "table"));
   let groupBy = $state<"none" | "account">("account");
 
   const totals = $derived.by(() => {
@@ -201,8 +202,8 @@
       <button class:on={groupBy === "none"} onclick={() => (groupBy = "none")}>Flat</button>
     </div>
     <div class="toggle">
-      <button class:on={view === "cards"} onclick={() => (view = "cards")}>Cards</button>
-      <button class:on={view === "table"} onclick={() => (view = "table")}>Table</button>
+      <button class:on={view === "cards"} onclick={() => (view = keepLayout("holdings", "cards"))}>Cards</button>
+      <button class:on={view === "table"} onclick={() => (view = keepLayout("holdings", "table"))}>Table</button>
     </div>
     <button onclick={refreshPrices} disabled={pricing}>
       {pricing ? "Pricing…" : "Refresh prices"}

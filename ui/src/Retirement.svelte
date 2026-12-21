@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { keepLayout, layoutOf, type Layout } from "./layout";
   import Modal from "./Modal.svelte";
   import PlanForm from "./PlanForm.svelte";
   import Projection from "./Projection.svelte";
@@ -43,7 +44,7 @@
     });
   }
 
-  let view = $state<"cards" | "table">("table");
+  let view = $state<Layout>(layoutOf("retirement", "table"));
 
   const totals = $derived.by(() => {
     const sum = (pick: (r: RetirementView) => string) =>
@@ -87,8 +88,8 @@
   <h2>{retirement.length} retirement accounts</h2>
   <div class="controls">
     <div class="toggle">
-      <button class:on={view === "cards"} onclick={() => (view = "cards")}>Cards</button>
-      <button class:on={view === "table"} onclick={() => (view = "table")}>Table</button>
+      <button class:on={view === "cards"} onclick={() => (view = keepLayout("retirement", "cards"))}>Cards</button>
+      <button class:on={view === "table"} onclick={() => (view = keepLayout("retirement", "table"))}>Table</button>
     </div>
     <button onclick={topUp} disabled={busy}>Top up now</button>
   </div>
