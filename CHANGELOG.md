@@ -10,6 +10,11 @@ described here but have no tags of their own.
 
 ## [Unreleased]
 
+### Fixed
+- **A .deb install is offered updates again.** Since 0.5.1 the update list
+  picked up the command-line tool's unsigned .deb instead of the app's, so the
+  app's .deb was left out of it.
+
 ## [0.5.2] - 2026-12-21
 
 ### Added

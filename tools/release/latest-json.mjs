@@ -41,8 +41,9 @@ const wanted = {
 const all = files(dir);
 const platforms = {};
 for (const [platform, matches] of Object.entries(wanted)) {
-  const installer = all.find((f) => matches(f) && f.includes(version));
-  const sig = installer && all.find((f) => f === `${installer}.sig`);
+  // Only a signed file: the unsigned CLI .deb sits beside the app's and once won.
+  const installer = all.find((f) => matches(f) && f.includes(version) && all.includes(`${f}.sig`));
+  const sig = installer && `${installer}.sig`;
   if (!installer || !sig) {
     console.warn(`no signed installer for ${platform}; it will not be offered this update`);
     continue;
