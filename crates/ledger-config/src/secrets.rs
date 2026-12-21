@@ -191,37 +191,45 @@ impl Secrets for Keychain {
     fn get(&self, store_id: &str) -> Result<Option<Secret>, SecretError> {
         let lasting = self.lasting(store_id).ok();
         if let Some(entry) = &lasting {
-            match entry.get_password() {
-                Err(keyring::Error::NoEntry) => {}
-                Err(e) if unreachable(&e) => {}
-                other => return read(other),
+            match read(entry.get_password().map(from_lasting)) {
+                Ok(Some(secret)) => return Ok(Some(secret)),
+                Ok(None) => {}
+                // An unreadable copy is repaired from the session one below, or replaced by the next save.
+                Err(SecretError::Corrupt(e)) => {
+                    tracing::warn!(store_id, error = %e, "the keychain holds an unreadable copy");
+                }
+                Err(SecretError::NoKeychain | SecretError::Refused(_)) => {}
             }
         }
         let Some(secret) = read(self.session(store_id)?.get_password())? else {
             return Ok(None);
         };
         // Older versions kept it only until reboot: move it somewhere lasting.
-        if let Some(entry) = &lasting
-            && entry.set_password(&encode(&secret)?).is_ok()
-        {
-            let _ = delete(&self.session(store_id)?);
+        if let Some(entry) = &lasting {
+            self.keep_lasting(store_id, entry, &encode(&secret)?);
         }
         Ok(Some(secret))
     }
 
     fn set(&self, store_id: &str, secret: &Secret) -> Result<(), SecretError> {
         let raw = encode(secret)?;
-        match self.lasting(store_id).and_then(|e| e.set_password(&raw)) {
-            Ok(()) => {
+        let lasting = match self.lasting(store_id) {
+            Ok(entry) => entry,
+            Err(e) if unreachable(&e) => return self.keep_session(store_id, &raw),
+            Err(e) => return Err(map_error(e)),
+        };
+        let stored = to_lasting(&raw);
+        match lasting.set_password(&stored) {
+            Ok(()) if verified(&lasting, &stored) => {
                 let _ = delete(&self.session(store_id)?);
                 Ok(())
             }
-            Err(e) if unreachable(&e) => {
-                tracing::debug!(error = %e, "no Secret Service; keeping the secret until reboot");
-                self.session(store_id)?
-                    .set_password(&raw)
-                    .map_err(map_error)
+            // Written but not read back as written: keep a session copy so nothing is lost.
+            Ok(()) => {
+                tracing::warn!(store_id, "the keychain did not keep what was written");
+                self.keep_session(store_id, &raw)
             }
+            Err(e) if unreachable(&e) => self.keep_session(store_id, &raw),
             Err(e) => Err(map_error(e)),
         }
     }
@@ -237,6 +245,58 @@ impl Secrets for Keychain {
             Err(e) => Err(map_error(e)),
         }
     }
+}
+
+#[cfg(target_os = "linux")]
+impl Keychain {
+    // The session copy goes only once the lasting one reads back the same.
+    fn keep_lasting(&self, store_id: &str, entry: &keyring::Entry, raw: &str) {
+        let stored = to_lasting(raw);
+        if entry.set_password(&stored).is_ok() && verified(entry, &stored) {
+            if let Ok(session) = self.session(store_id) {
+                let _ = delete(&session);
+            }
+        } else {
+            tracing::warn!(
+                store_id,
+                "could not move the secret to the keychain; kept until reboot"
+            );
+        }
+    }
+
+    fn keep_session(&self, store_id: &str, raw: &str) -> Result<(), SecretError> {
+        tracing::debug!(store_id, "keeping the secret until reboot");
+        self.session(store_id)?.set_password(raw).map_err(map_error)
+    }
+}
+
+// A plaintext GNOME keyring drops any value holding a backslash when it rereads its file,
+// and every data key holds one. Base64 has none; a value saved before this reads as it was.
+#[cfg(target_os = "linux")]
+fn to_lasting(raw: &str) -> String {
+    use base64::Engine;
+    format!(
+        "b64:{}",
+        base64::engine::general_purpose::STANDARD.encode(raw)
+    )
+}
+
+#[cfg(target_os = "linux")]
+fn from_lasting(stored: String) -> String {
+    use base64::Engine;
+    match stored.strip_prefix("b64:") {
+        Some(encoded) => base64::engine::general_purpose::STANDARD
+            .decode(encoded)
+            .ok()
+            .and_then(|bytes| String::from_utf8(bytes).ok())
+            .unwrap_or_default(),
+        None => stored,
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn verified(entry: &keyring::Entry, raw: &str) -> bool {
+    entry.get_password().is_ok_and(|back| back == raw)
 }
 
 fn read(result: Result<String, keyring::Error>) -> Result<Option<Secret>, SecretError> {
@@ -340,6 +400,22 @@ mod tests {
         let raw = serde_json::to_string(&secret).unwrap();
         assert!(raw.contains("refresh"));
         assert!(!raw.contains("access_token"));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_saved_value_has_no_backslash_and_reads_back_as_written() {
+        let raw = serde_json::to_string(&Secret::ApiKey {
+            key: r#"{"nested":"json \\ here"}"#.into(),
+        })
+        .unwrap();
+        assert!(raw.contains('\\'));
+        let stored = to_lasting(&raw);
+        assert!(!stored.contains('\\'));
+        assert_eq!(from_lasting(stored), raw);
+        // Saved by 0.5.2, before the encoding: read as it is.
+        assert_eq!(from_lasting(raw.clone()), raw);
+        assert_eq!(from_lasting("b64:not base64!".into()), "");
     }
 
     #[test]

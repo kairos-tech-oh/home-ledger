@@ -11,6 +11,11 @@ described here but have no tags of their own.
 ## [Unreleased]
 
 ### Fixed
+- **The ledger stays unlocked with a passwordless GNOME keyring.** Such a
+  keyring is kept as a plain file, and re-reading it empties any value with a
+  backslash in it, which every saved ledger key has; so 0.5.2 lost the key and
+  asked for the passphrase again. Values are now saved in a form without one.
+  Enter the passphrase once more after updating, and it stays.
 - **A .deb install is offered updates again.** Since 0.5.1 the update list
   picked up the command-line tool's unsigned .deb instead of the app's, so the
   app's .deb was left out of it.
