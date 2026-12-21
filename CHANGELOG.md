@@ -17,6 +17,14 @@ described here but have no tags of their own.
   new themes and styles**, and are offered under Style in Settings →
   Appearance.
 
+### Fixed
+- **A ledger stays unlocked after a reboot on Linux.** The key was kept in the
+  kernel keyring, which is emptied at every restart, so the passphrase was
+  asked again each time. It now goes in the desktop keychain (GNOME Keyring or
+  KWallet), as does the sponsor themes sign-in. A key unlocked since the last
+  reboot moves there on its own; a machine with no desktop keeps it until
+  reboot as before.
+
 ## [0.5.1] - 2026-12-20
 
 ### Added
