@@ -10,6 +10,8 @@ described here but have no tags of their own.
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-21
+
 ### Added
 - **Sponsor styles.** The sponsor pack can now hold styles as well as colour
   themes: a built-in style with its own type, text size, corners, spacing,
