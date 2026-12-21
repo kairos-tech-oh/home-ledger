@@ -62,6 +62,21 @@ pub enum Secret {
     /// The access token for one connected bank, which with the keys reads
     /// that bank's accounts and transactions.
     BankToken { access_token: String },
+    /// A GitHub sign-in through the Home Ledger GitHub App, which reads the
+    /// sponsor theme packs. The access token lasts hours and the refresh token
+    /// months; the times are Unix seconds, zero when GitHub gave none.
+    GitHubToken {
+        access_token: String,
+        #[serde(default)]
+        refresh_token: String,
+        #[serde(default)]
+        expires_at: i64,
+        #[serde(default)]
+        refresh_expires_at: i64,
+        /// Who signed in, to show it.
+        #[serde(default)]
+        login: String,
+    },
 }
 
 /// Somewhere credentials can be kept and fetched by store id.

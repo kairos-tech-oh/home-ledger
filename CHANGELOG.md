@@ -13,6 +13,8 @@ described here but have no tags of their own.
 ### Added
 - A **Sponsor** button in Settings → About, for anyone who wants to support
   the project. It opens the sponsor page in the browser.
+- **Sponsor themes** in Settings → Appearance: sponsors sign in with GitHub
+  once, then check for new and updated themes from the sponsor theme pack.
 
 ## [0.5.0] - 2026-12-20
 

@@ -24,6 +24,7 @@ pub mod quotes;
 pub mod sealed_file;
 pub mod snapshots;
 pub mod spending;
+pub mod sponsor_themes;
 pub mod state;
 pub mod storage;
 pub mod transactions;
