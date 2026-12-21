@@ -47,10 +47,9 @@ the tier's name in bold.
 
 > **Nest Egg**
 >
-> Everything in Savings Bucket, plus one priority request: your next bug report
-> or feature idea goes to the front of the queue. Bugs get fixed first; a
-> feature is built if it fits the project, and if it doesn't, I'll tell you
-> why.
+> Everything in Savings Bucket, plus one priority feature request: your next
+> idea goes to the front of the queue. It is built if it fits the project, and
+> if it doesn't, I'll tell you why.
 
 ### $100+ · Patron
 
@@ -77,7 +76,10 @@ Every promise is used once and then done. Nothing is promised for life.
   with permission, as above.
 - **Early access and the vote:** Discussions in the sponsors-only repository
   below: a category for test builds, and a poll before each release.
-- **Priority request:** labelled `sponsor-priority` when it is opened.
+- **Priority feature request:** labelled `sponsor-priority` when it is
+  opened. It applies to feature ideas only. Bugs are fixed by severity and
+  planned work for everyone, never by sponsorship, so a sponsor's bug report
+  is triaged like any other.
 - **Call or custom theme:** arranged by message after the sponsorship.
 
 ## The sponsors-only repository
