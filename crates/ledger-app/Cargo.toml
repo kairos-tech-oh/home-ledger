@@ -26,4 +26,4 @@ time = { version = "0.3", default-features = false, features = ["std"] }
 rust_decimal_macros.workspace = true
 tempfile = "3"
 async-trait.workspace = true
-tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "net", "io-util"] }

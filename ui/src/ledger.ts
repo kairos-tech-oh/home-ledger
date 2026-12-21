@@ -683,7 +683,8 @@ export type Op =
   | { op: "theme-set"; theme: ColorTheme }
   | { op: "theme-delete"; id: string }
   | { op: "style-set"; style: PackStyle }
-  | { op: "style-delete"; id: string };
+  | { op: "style-delete"; id: string }
+  | { op: "review-delete"; id: string };
 
 /** Token name to hex colour, for one mode. A token left out keeps the style's own. */
 export type Palette = Record<string, string>;
@@ -821,6 +822,86 @@ export const quotes = {
   hasKey: () => invoke<boolean>("has_api_key"),
   saveKey: (key: string) => invoke<boolean>("save_api_key", { key }),
   forgetKey: () => invoke<boolean>("forget_api_key"),
+};
+
+export interface AiProvider {
+  id: string;
+  label: string;
+  needsKey: boolean;
+  hasKey: boolean;
+}
+
+export interface AiStatus {
+  provider: string;
+  model: string;
+  endpoint: string;
+  basePrompt: string;
+  defaultBasePrompt: string;
+  /** The rubric and answer format sent after the base prompt; not editable. */
+  fixedPrompt: string;
+  defaultModel: string;
+  defaultEndpoint: string;
+  previewed: boolean;
+  ready: boolean;
+  providers: AiProvider[];
+}
+
+export interface ReviewFigure {
+  label: string;
+  value: string;
+}
+
+export interface AreaScore {
+  key: string;
+  name: string;
+  score: number;
+  max: number;
+  note: string;
+}
+
+export interface Improvement {
+  title: string;
+  detail: string;
+  impact: "high" | "medium" | "low";
+  area: string;
+}
+
+export interface AiReview {
+  id: string;
+  at: string;
+  provider: string;
+  model: string;
+  score: number;
+  summary: string;
+  areas: AreaScore[];
+  strengths: string[];
+  improvements: Improvement[];
+  figures: ReviewFigure[];
+}
+
+export interface AiPreview {
+  provider: string;
+  model: string;
+  destination: string;
+  system: string;
+  message: string;
+  figures: ReviewFigure[];
+}
+
+const day = () => ({ today: localToday(), offsetMinutes: -new Date().getTimezoneOffset() });
+
+export const ai = {
+  status: () => invoke<AiStatus>("ai_status"),
+  saveSettings: (providerId: string, model: string, endpoint: string, basePrompt: string) =>
+    invoke<AiStatus>("ai_save_settings", { providerId, model, endpoint, basePrompt }),
+  saveKey: (providerId: string, key: string) => invoke<AiStatus>("ai_save_key", { providerId, key }),
+  forgetKey: (providerId: string) => invoke<AiStatus>("ai_forget_key", { providerId }),
+  models: (providerId: string, endpoint: string) =>
+    invoke<string[]>("ai_models", { providerId, endpoint }),
+  preview: () => invoke<AiPreview>("ai_preview", day()),
+  acceptPreview: () => invoke<AiStatus>("ai_accept_preview"),
+  run: () => invoke<AiReview>("ai_run", day()),
+  reviews: () => invoke<AiReview[]>("ai_reviews"),
 };
 
 export interface BankAccountView {

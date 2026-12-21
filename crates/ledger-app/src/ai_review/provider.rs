@@ -425,4 +425,81 @@ mod tests {
         let fine = json!({ "choices": [{ "message": { "content": "{}" } }] });
         assert_eq!(chat_text(&fine).unwrap(), "{}");
     }
+
+    /// A local server that refuses a schema the first time, as some do, then answers.
+    async fn fake_server() -> (String, tokio::task::JoinHandle<Vec<String>>) {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = format!("http://{}/v1", listener.local_addr().unwrap());
+        let handle = tokio::spawn(async move {
+            let mut seen = Vec::new();
+            for round in 0..2 {
+                let (mut socket, _) = listener.accept().await.unwrap();
+                let mut request = Vec::new();
+                let mut buf = [0u8; 65536];
+                loop {
+                    let n = socket.read(&mut buf).await.unwrap();
+                    request.extend_from_slice(&buf[..n]);
+                    let text = String::from_utf8_lossy(&request);
+                    if let Some(at) = text.find("\r\n\r\n") {
+                        let length: usize = text
+                            .lines()
+                            .find_map(|l| {
+                                l.to_lowercase()
+                                    .strip_prefix("content-length:")
+                                    .map(|v| v.trim().parse().unwrap())
+                            })
+                            .unwrap_or(0);
+                        if request.len() >= at + 4 + length {
+                            break;
+                        }
+                    }
+                }
+                seen.push(String::from_utf8_lossy(&request).to_string());
+                let (status, body) = if round == 0 {
+                    (
+                        "400 Bad Request",
+                        r#"{"error":{"message":"response_format not supported"}}"#.to_string(),
+                    )
+                } else {
+                    let content = r#"{\"summary\":\"ok\",\"areas\":[]}"#;
+                    (
+                        "200 OK",
+                        format!(r#"{{"choices":[{{"message":{{"content":"{content}"}}}}]}}"#),
+                    )
+                };
+                let reply = format!(
+                    "HTTP/1.1 {status}\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+                socket.write_all(reply.as_bytes()).await.unwrap();
+            }
+            seen
+        });
+        (address, handle)
+    }
+
+    #[tokio::test]
+    async fn a_local_server_that_refuses_the_schema_is_asked_again_without_it() {
+        let (endpoint, server) = fake_server().await;
+        let schema = json!({ "type": "object" });
+        let ask = Ask {
+            provider: "local",
+            model: "llama3.1:8b",
+            endpoint: &endpoint,
+            key: None,
+            system: "be kind",
+            user: "the ledger",
+            schema: &schema,
+        };
+        let text = complete(&Client::new(), &ask).await.unwrap();
+        assert_eq!(
+            crate::ai_review::prompt::answer_json(&text).unwrap()["summary"],
+            "ok"
+        );
+        let seen = server.await.unwrap();
+        assert!(seen[0].contains("response_format") && !seen[1].contains("response_format"));
+        assert!(seen[0].starts_with("POST /v1/chat/completions"));
+        assert!(!seen[0].to_lowercase().contains("authorization"));
+    }
 }
