@@ -1,0 +1,72 @@
+# Sponsoring
+
+Home Ledger is free and complete for everyone. Sponsoring is a one-time thank
+you: no tier unlocks a feature, and there are no monthly tiers. Each tier
+includes everything below it.
+
+This page is the record of what each tier promises and how it is delivered.
+The text under each tier is what goes into GitHub Sponsors.
+
+## The tiers
+
+### $1 · Penny Jar
+
+> A one-time thank you. Every dollar says this is worth building, and it is
+> genuinely appreciated. GitHub adds a sponsor badge to your profile.
+
+### $5 · Line Item
+
+> Everything in Penny Jar, and your name on the supporters list, in the app
+> under Settings → About and in the repository. Tell me the name or handle you
+> want shown, or nothing at all if you'd rather not be listed.
+
+### $10 · Balanced Books
+
+> Everything in Line Item, plus the supporter theme pack: a set of hand-made
+> colour themes, light and dark, that you import in Settings → Appearance. And
+> a thank you in the notes of the next release.
+
+### $20 · Savings Bucket
+
+> Everything in Balanced Books, plus early access to test builds of new
+> features before they are released, and a vote in the poll that decides what
+> gets built next.
+
+### $50 · Nest Egg
+
+> Everything in Savings Bucket, plus one priority request: your next bug report
+> or feature idea goes to the front of the queue. Bugs get fixed first; a
+> feature is built if it fits the project, and if it doesn't, I'll tell you
+> why.
+
+### $100+ · Patron
+
+> Everything in Nest Egg, plus your choice of a 30-minute call to help set up
+> your ledger (storage, bank connections, a budget that fits your household) or
+> a colour theme designed for you. You're listed as a Patron in the app.
+> Give any amount from $100.
+
+## Delivering them
+
+Every promise is used once and then done. Nothing is promised for life.
+
+- **Supporters list:** add the name the sponsor gave to `SUPPORTERS.md`, under
+  Patrons ($100 and up) or Supporters ($5 and up). Never use a name taken from
+  the payment, and list no one who didn't ask to be. The app picks the list
+  up at the next release.
+- **Theme pack:** theme files exported from Settings → Appearance, sent to the
+  sponsor or posted where only sponsors can see them.
+- **Release thanks:** a line in the next `CHANGELOG.md` section. Names only
+  with permission, as above.
+- **Early access and the vote:** a sponsors-only GitHub Discussion, with links
+  to test builds and a poll before each release.
+- **Priority request:** labelled `sponsor-priority` when it is opened.
+- **Call or custom theme:** arranged by message after the sponsorship.
+
+## Setting up GitHub Sponsors
+
+The Sponsor button in the app opens `https://github.com/sponsors/kairos-tech-oh`
+(`SPONSOR_URL` in `src-tauri/src/updates.rs`), and `.github/FUNDING.yml` puts
+the same button on the repository. In the Sponsors dashboard, create the six
+tiers above as one-time tiers, with $100+ allowing a custom amount, and no
+monthly tiers.

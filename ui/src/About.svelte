@@ -1,5 +1,6 @@
 <script lang="ts">
   import { updates, type UpdateInfo } from "./updates";
+  import { supporters } from "./supporters";
 
   let version = $state("");
   let found = $state<UpdateInfo | null | undefined>(undefined);
@@ -69,4 +70,43 @@
   <div class="actions">
     <button onclick={() => updates.sponsor().catch((e) => (error = String(e)))}>♥ Sponsor</button>
   </div>
+  {#if supporters.patrons.length > 0 || supporters.supporters.length > 0}
+    <div class="thanks">
+      {#if supporters.patrons.length > 0}
+        <h4>Patrons</h4>
+        <ul class="names">
+          {#each supporters.patrons as name, i (i)}<li>{name}</li>{/each}
+        </ul>
+      {/if}
+      {#if supporters.supporters.length > 0}
+        <h4>Supporters</h4>
+        <ul class="names">
+          {#each supporters.supporters as name, i (i)}<li>{name}</li>{/each}
+        </ul>
+      {/if}
+      <p class="note">Thank you, every one of you.</p>
+    </div>
+  {/if}
 </div>
+
+<style>
+  .thanks {
+    margin-top: 0.8rem;
+    padding-top: 0.6rem;
+    border-top: 1px solid var(--hairline);
+  }
+  .thanks h4 {
+    margin: 0.4rem 0 0.3rem;
+    font-size: 0.78rem;
+    color: var(--dim);
+    font-weight: 600;
+  }
+  .names {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem 1rem;
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+</style>
