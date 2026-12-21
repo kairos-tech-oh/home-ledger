@@ -166,6 +166,9 @@ pub struct Config {
     /// sealed under. The key itself is in the keychain, never here.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub encryption_key_id: Option<String>,
+    /// The AI review connection. Its key, when it needs one, is in the keychain.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ai_review: Option<AiSettings>,
     /// Anything a newer build added, kept so an older one cannot delete it.
     #[serde(flatten)]
     pub unknown: BTreeMap<String, serde_json::Value>,
@@ -173,6 +176,19 @@ pub struct Config {
 
 fn default_version() -> u32 {
     CONFIG_VERSION
+}
+
+/// Which AI reviews the ledger and how it is told to. An empty prompt means the built-in one.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct AiSettings {
+    pub provider: String,
+    pub model: String,
+    /// Only for a local server: where it listens.
+    pub endpoint: String,
+    pub base_prompt: String,
+    /// Set once the person has seen what a review sends for this provider.
+    pub previewed: bool,
 }
 
 /// The same default the plugin uses: translucent enough to read the wallpaper
@@ -198,6 +214,7 @@ impl Default for Config {
             family_members: Vec::new(),
             family_members_seeded: false,
             encryption_key_id: None,
+            ai_review: None,
             unknown: BTreeMap::new(),
         }
     }

@@ -2,6 +2,7 @@
 //! for the desktop app, the `hl` command line and the phone app alike; this
 //! file is the only place that knows the work is reached through Tauri.
 
+use ledger_app::ai_review as ai;
 use ledger_app::bank as bk;
 use ledger_app::sponsor_themes as sth;
 use ledger_app::{Answer, AppState};
@@ -62,6 +63,18 @@ forward! {
     save_api_key(key: String) -> bool => q::save_api_key;
     forget_api_key() -> bool => q::forget_api_key;
     has_api_key() -> bool => q::has_api_key;
+
+    ai_status() -> ai::Status => ai::ai_status;
+    ai_save_settings(provider_id: String, model: String, endpoint: String, base_prompt: String)
+        -> ai::Status => ai::ai_save_settings;
+    ai_save_key(provider_id: String, key: String) -> ai::Status => ai::ai_save_key;
+    ai_forget_key(provider_id: String) -> ai::Status => ai::ai_forget_key;
+    ai_models(provider_id: String, endpoint: String) -> Vec<String> => ai::ai_models;
+    ai_preview(today: String, offset_minutes: i64) -> ai::Preview => ai::ai_preview;
+    ai_accept_preview() -> ai::Status => ai::ai_accept_preview;
+    ai_run(today: String, offset_minutes: i64)
+        -> ledger_domain::reviews::Review => ai::ai_run;
+    ai_reviews() -> Vec<ledger_domain::reviews::Review> => ai::ai_reviews;
     refresh_prices() -> q::Refreshed => q::refresh_prices;
 
     sponsor_themes_status() -> sth::Status => sth::sponsor_themes_status;
