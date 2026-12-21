@@ -10,6 +10,8 @@ described here but have no tags of their own.
 
 ## [Unreleased]
 
+## [0.5.4] - 2026-12-21
+
 ### Added
 - **AI Review**, under Plans. Connect Claude, OpenAI or Gemini with your own
   API key, or a local model through Ollama or LM Studio, and get a Financial
