@@ -32,8 +32,9 @@ the tier's name in bold.
 >
 > Everything in Line Item, plus the supporter theme pack: hand-made colour
 > themes, light and dark, and styles that change the type, corners and spacing,
-> all brought in from Settings → Appearance as the pack grows. And a thank you
-> in the notes of the next release.
+> all brought in from Settings → Appearance. Every theme and style ever made is
+> included, and every new one as the pack grows: one payment, no renewal. And a
+> thank you in the notes of the next release.
 
 ### $20 · Savings Bucket
 
@@ -62,7 +63,10 @@ the tier's name in bold.
 
 ## Delivering them
 
-Every promise is used once and then done. Nothing is promised for life.
+Every promise is used once and then done, except the theme pack: it includes
+every theme and style, past and future, for as long as Home Ledger is made.
+Nothing is promised for life; what happens at the end is promised below, in
+[If the project ends](#if-the-project-ends).
 
 - **Supporters list:** add the name the sponsor gave to `SUPPORTERS.md`, under
   Patrons ($100 and up) or Supporters ($5 and up). Never use a name taken from
@@ -81,6 +85,31 @@ Every promise is used once and then done. Nothing is promised for life.
   planned work for everyone, never by sponsorship, so a sponsor's bug report
   is triaged like any other.
 - **Call or custom theme:** arranged by message after the sponsorship.
+
+## If the project ends
+
+Home Ledger may one day stop being worked on. If it does, it ends like this,
+so nobody who uses it or gave to it is left stranded:
+
+- **A final release with every sponsor theme and style built in.** They then
+  need no sign-in, no private repository and nothing else that could break.
+- **The theme pack goes public** in the main repository, under Apache-2.0 like
+  the app. Sponsors paid to keep the project going; at its end, what they
+  funded goes to everyone.
+- **Nothing is deleted.** The repositories are archived as read-only: the
+  code, issues, changelog and installers stay where they are.
+- **Your ledger stays yours.** It lives in storage you chose, and themes and
+  styles already brought in are kept inside it. Before the final release, the
+  ledger's format is documented in full, so it can be read without the app.
+- **A last notice** in the final release and the README: which version is
+  final, what keeps working, and that no more fixes will come, security fixes
+  included.
+
+The licence already lets anyone fork the project and carry it on, and nothing
+here stands in the way of that.
+
+For sponsors who still have access when the end comes, one-time collaborators
+included, the private repository stays readable until the final release is out.
 
 ## The sponsors-only repository
 
