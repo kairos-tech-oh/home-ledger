@@ -10,6 +10,8 @@ described here but have no tags of their own.
 
 ## [Unreleased]
 
+## [0.5.3] - 2026-12-21
+
 ### Fixed
 - **The ledger stays unlocked with a passwordless GNOME keyring.** Such a
   keyring is kept as a plain file, and re-reading it empties any value with a
