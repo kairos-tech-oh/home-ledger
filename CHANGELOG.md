@@ -11,6 +11,10 @@ described here but have no tags of their own.
 ## [Unreleased]
 
 ### Fixed
+- **The ledger key is no longer lost moving into the keychain.** 0.5.2 could
+  save it to GNOME Keyring empty and then delete the only good copy, so the
+  passphrase was asked again. Each save is now read back before anything is
+  removed, and an unreadable saved copy is repaired rather than trusted.
 - **A .deb install is offered updates again.** Since 0.5.1 the update list
   picked up the command-line tool's unsigned .deb instead of the app's, so the
   app's .deb was left out of it.

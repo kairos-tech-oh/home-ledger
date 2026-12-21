@@ -191,37 +191,44 @@ impl Secrets for Keychain {
     fn get(&self, store_id: &str) -> Result<Option<Secret>, SecretError> {
         let lasting = self.lasting(store_id).ok();
         if let Some(entry) = &lasting {
-            match entry.get_password() {
-                Err(keyring::Error::NoEntry) => {}
-                Err(e) if unreachable(&e) => {}
-                other => return read(other),
+            match read(entry.get_password()) {
+                Ok(Some(secret)) => return Ok(Some(secret)),
+                Ok(None) => {}
+                // An unreadable copy is repaired from the session one below, or replaced by the next save.
+                Err(SecretError::Corrupt(e)) => {
+                    tracing::warn!(store_id, error = %e, "the keychain holds an unreadable copy");
+                }
+                Err(SecretError::NoKeychain | SecretError::Refused(_)) => {}
             }
         }
         let Some(secret) = read(self.session(store_id)?.get_password())? else {
             return Ok(None);
         };
         // Older versions kept it only until reboot: move it somewhere lasting.
-        if let Some(entry) = &lasting
-            && entry.set_password(&encode(&secret)?).is_ok()
-        {
-            let _ = delete(&self.session(store_id)?);
+        if let Some(entry) = &lasting {
+            self.keep_lasting(store_id, entry, &encode(&secret)?);
         }
         Ok(Some(secret))
     }
 
     fn set(&self, store_id: &str, secret: &Secret) -> Result<(), SecretError> {
         let raw = encode(secret)?;
-        match self.lasting(store_id).and_then(|e| e.set_password(&raw)) {
-            Ok(()) => {
+        let lasting = match self.lasting(store_id) {
+            Ok(entry) => entry,
+            Err(e) if unreachable(&e) => return self.keep_session(store_id, &raw),
+            Err(e) => return Err(map_error(e)),
+        };
+        match lasting.set_password(&raw) {
+            Ok(()) if verified(&lasting, &raw) => {
                 let _ = delete(&self.session(store_id)?);
                 Ok(())
             }
-            Err(e) if unreachable(&e) => {
-                tracing::debug!(error = %e, "no Secret Service; keeping the secret until reboot");
-                self.session(store_id)?
-                    .set_password(&raw)
-                    .map_err(map_error)
+            // Written but not read back as written: keep a session copy so nothing is lost.
+            Ok(()) => {
+                tracing::warn!(store_id, "the keychain did not keep what was written");
+                self.keep_session(store_id, &raw)
             }
+            Err(e) if unreachable(&e) => self.keep_session(store_id, &raw),
             Err(e) => Err(map_error(e)),
         }
     }
@@ -237,6 +244,33 @@ impl Secrets for Keychain {
             Err(e) => Err(map_error(e)),
         }
     }
+}
+
+#[cfg(target_os = "linux")]
+impl Keychain {
+    // The session copy goes only once the lasting one reads back the same.
+    fn keep_lasting(&self, store_id: &str, entry: &keyring::Entry, raw: &str) {
+        if entry.set_password(raw).is_ok() && verified(entry, raw) {
+            if let Ok(session) = self.session(store_id) {
+                let _ = delete(&session);
+            }
+        } else {
+            tracing::warn!(
+                store_id,
+                "could not move the secret to the keychain; kept until reboot"
+            );
+        }
+    }
+
+    fn keep_session(&self, store_id: &str, raw: &str) -> Result<(), SecretError> {
+        tracing::debug!(store_id, "keeping the secret until reboot");
+        self.session(store_id)?.set_password(raw).map_err(map_error)
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn verified(entry: &keyring::Entry, raw: &str) -> bool {
+    entry.get_password().is_ok_and(|back| back == raw)
 }
 
 fn read(result: Result<String, keyring::Error>) -> Result<Option<Secret>, SecretError> {
