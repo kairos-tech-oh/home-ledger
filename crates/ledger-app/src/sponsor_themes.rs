@@ -25,7 +25,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 /// The Home Ledger GitHub App's client id. Not a secret: the device flow is
 /// built for apps that cannot keep one.
-pub const CLIENT_ID: &str = "";
+pub const CLIENT_ID: &str = "Iv23limS6PgqEKuCSe5F";
 /// The repository the packs are in.
 pub const OWNER: &str = "Kairos-Technologies-LLC";
 pub const REPO: &str = "home-ledger-sponsor-theme-packs";
