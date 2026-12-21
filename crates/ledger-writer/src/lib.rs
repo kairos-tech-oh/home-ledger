@@ -356,6 +356,13 @@ impl Writer {
             Op::ThemeSet { theme } => self.theme_set(ledger, theme)?,
             Op::ThemeDelete { id } => self.theme_delete(ledger, id)?,
         };
+        // A line kept as a share of income follows the income, whichever
+        // edit moved it, and the history says so.
+        for change in percent_lines(ledger) {
+            if entry.changes.len() < caps::CHANGES {
+                entry.changes.push(change);
+            }
+        }
         // Whatever moved a bucket moved its account with it, and the history
         // says so.
         for change in bucket_balances(ledger) {
@@ -456,7 +463,10 @@ impl Writer {
                 (store(&mut ledger.income, record, |a| &a.id)?, name)
             }
             Kind::Budget => {
-                let record = clean::budget(from_json(&merged)?, keep)?;
+                let mut record = clean::budget(from_json(&merged)?, keep)?;
+                if let Some(amount) = record.share_of(&ledger.income) {
+                    record.monthly_amount = amount;
+                }
                 let name = record.name.clone();
                 (store(&mut ledger.budget, record, |a| &a.id)?, name)
             }
@@ -963,7 +973,9 @@ impl Writer {
 }
 
 /// Whether a bucket's money can be kept in this account.
-fn holds_money(account: &ledger_domain::records::Account) -> bool {
+/// Whether an account holds cash that buckets can be kept in: not a debt,
+/// and not a property or vehicle.
+pub fn holds_money(account: &ledger_domain::records::Account) -> bool {
     !account.is_liability() && !account.can_secure_a_loan()
 }
 
@@ -1009,6 +1021,27 @@ pub fn bucket_balances(ledger: &mut Ledger) -> Vec<AuditChange> {
     changes
 }
 
+/// Bring every budget line kept as a share of income to what that share now
+/// comes to. Returns what changed, for the audit entry.
+pub fn percent_lines(ledger: &mut Ledger) -> Vec<AuditChange> {
+    let mut changes = Vec::new();
+    for item in ledger.budget.iter_mut() {
+        let Some(amount) = item.share_of(&ledger.income) else {
+            continue;
+        };
+        if item.monthly_amount == amount {
+            continue;
+        }
+        changes.push(AuditChange {
+            field: item.name.clone(),
+            from: item.monthly_amount.to_string(),
+            to: amount.to_string(),
+        });
+        item.monthly_amount = amount;
+    }
+    changes
+}
+
 // ------------------------------------------------------------------ helpers
 
 /// Parse a document the way every screen and replay should see it: with card
@@ -1017,6 +1050,8 @@ pub fn bucket_balances(ledger: &mut Ledger) -> Vec<AuditChange> {
 pub fn read(bytes: &[u8]) -> Result<Ledger, serde_json::Error> {
     let mut ledger = Ledger::from_bytes(bytes)?;
     reconcile::card_balances(&mut ledger);
+    // Income edited by a client that does not keep percent lines.
+    percent_lines(&mut ledger);
     bucket_balances(&mut ledger);
     Ok(ledger)
 }
@@ -1229,7 +1264,19 @@ fn unlink(ledger: &mut Ledger, kind: Kind, id: &str) {
                     .retain(|a| a.bucket_id != id);
             }
         }
-        Kind::Budget | Kind::Income | Kind::Holding | Kind::Goal | Kind::Template => {}
+        // A share of streams that are all gone would read as a share of all
+        // income, so such a line keeps the amount it last came to instead.
+        Kind::Income => {
+            for item in ledger.budget.iter_mut() {
+                if item.income_ids.iter().any(|i| i == id) {
+                    item.income_ids.retain(|i| i != id);
+                    if item.income_ids.is_empty() {
+                        item.percent = None;
+                    }
+                }
+            }
+        }
+        Kind::Budget | Kind::Holding | Kind::Goal | Kind::Template => {}
     }
 }
 
@@ -2594,5 +2641,254 @@ mod secured_tests {
         .unwrap();
         let out = String::from_utf8(ledger.to_bytes().unwrap()).unwrap();
         assert!(!out.contains("loanAccountId"));
+    }
+}
+
+#[cfg(test)]
+mod percent_tests {
+    use crate::{Kind, Op, Writer, read};
+    use ledger_domain::{Ledger, Money};
+    use rust_decimal_macros::dec;
+    use serde_json::{Value, json};
+
+    fn apply(
+        ledger: &mut Ledger,
+        op: Op,
+    ) -> Result<ledger_domain::records::AuditEntry, crate::WriteError> {
+        Writer::new("test").apply(ledger, &op)
+    }
+
+    fn set(ledger: &mut Ledger, kind: Kind, id: &str, record: Value) {
+        apply(
+            ledger,
+            Op::Set {
+                kind,
+                id: id.into(),
+                record,
+            },
+        )
+        .expect("applies");
+    }
+
+    fn stream(ledger: &mut Ledger, name: &str, monthly: &str) -> String {
+        set(
+            ledger,
+            Kind::Income,
+            "",
+            json!({ "name": name, "monthlyTotal": monthly }),
+        );
+        ledger.income.last().unwrap().id.clone()
+    }
+
+    fn line(ledger: &mut Ledger, record: Value) -> String {
+        set(ledger, Kind::Budget, "", record);
+        ledger.budget.last().unwrap().id.clone()
+    }
+
+    fn amount_of(ledger: &Ledger, id: &str) -> Money {
+        ledger
+            .budget
+            .iter()
+            .find(|b| b.id == id)
+            .unwrap()
+            .monthly_amount
+    }
+
+    #[test]
+    fn a_percent_line_takes_its_share_of_all_income() {
+        let mut ledger = Ledger::default();
+        stream(&mut ledger, "Salary", "4000");
+        stream(&mut ledger, "Side work", "1234.56");
+        let food = line(&mut ledger, json!({ "name": "Food", "percent": 7 }));
+        // 7% of 5,234.56 is 366.4192.
+        assert_eq!(amount_of(&ledger, &food).inner(), dec!(366.42));
+    }
+
+    #[test]
+    fn a_percent_line_naming_streams_takes_only_their_share() {
+        let mut ledger = Ledger::default();
+        stream(&mut ledger, "Salary", "4000");
+        let side = stream(&mut ledger, "Side work", "1234.56");
+        let food = line(
+            &mut ledger,
+            json!({ "name": "Food", "percent": 7, "incomeIds": [side] }),
+        );
+        // 7% of 1,234.56 is 86.4192.
+        assert_eq!(amount_of(&ledger, &food).inner(), dec!(86.42));
+    }
+
+    #[test]
+    fn a_share_is_rounded_half_away_from_zero() {
+        let mut ledger = Ledger::default();
+        stream(&mut ledger, "Salary", "1001");
+        let gifts = line(&mut ledger, json!({ "name": "Gifts", "percent": "0.5" }));
+        // 5.005 exactly: banker's rounding would make it 5.00.
+        assert_eq!(amount_of(&ledger, &gifts).inner(), dec!(5.01));
+    }
+
+    #[test]
+    fn a_percent_line_follows_an_income_edit_and_the_history_says_so() {
+        let mut ledger = Ledger::default();
+        let salary = stream(&mut ledger, "Salary", "4000");
+        let food = line(&mut ledger, json!({ "name": "Food", "percent": 10 }));
+        assert_eq!(amount_of(&ledger, &food).inner(), dec!(400));
+
+        let entry = apply(
+            &mut ledger,
+            Op::Set {
+                kind: Kind::Income,
+                id: salary,
+                record: json!({ "monthlyTotal": "5000" }),
+            },
+        )
+        .unwrap();
+        assert_eq!(amount_of(&ledger, &food).inner(), dec!(500));
+        assert!(
+            entry
+                .changes
+                .iter()
+                .any(|c| c.field == "Food" && c.from == "400.00" && c.to == "500.00"),
+            "the income edit's entry records the line it moved: {:?}",
+            entry.changes
+        );
+    }
+
+    #[test]
+    fn a_share_over_a_hundred_percent_is_refused_and_changes_nothing() {
+        let mut ledger = Ledger::default();
+        stream(&mut ledger, "Salary", "4000");
+        let before = ledger.to_bytes().unwrap();
+        let refused = apply(
+            &mut ledger,
+            Op::Set {
+                kind: Kind::Budget,
+                id: String::new(),
+                record: json!({ "name": "Food", "percent": 101 }),
+            },
+        );
+        assert!(refused.is_err());
+        assert_eq!(ledger.to_bytes().unwrap(), before);
+    }
+
+    #[test]
+    fn a_line_set_back_to_an_amount_stops_following_income() {
+        let mut ledger = Ledger::default();
+        let salary = stream(&mut ledger, "Salary", "4000");
+        let food = line(&mut ledger, json!({ "name": "Food", "percent": 10 }));
+        set(
+            &mut ledger,
+            Kind::Budget,
+            &food,
+            json!({ "percent": null, "monthlyAmount": "350" }),
+        );
+        set(
+            &mut ledger,
+            Kind::Income,
+            &salary,
+            json!({ "monthlyTotal": "9000" }),
+        );
+        assert_eq!(amount_of(&ledger, &food).inner(), dec!(350));
+        assert!(ledger.budget[0].income_ids.is_empty());
+    }
+
+    #[test]
+    fn deleting_the_only_named_stream_keeps_the_line_at_its_last_amount() {
+        let mut ledger = Ledger::default();
+        stream(&mut ledger, "Salary", "4000");
+        let side = stream(&mut ledger, "Side work", "1000");
+        let food = line(
+            &mut ledger,
+            json!({ "name": "Food", "percent": 10, "incomeIds": [side] }),
+        );
+        apply(
+            &mut ledger,
+            Op::Delete {
+                kind: Kind::Income,
+                id: side,
+            },
+        )
+        .unwrap();
+        // Not 10% of the salary that is left, which is what an empty list means.
+        assert_eq!(amount_of(&ledger, &food).inner(), dec!(100));
+        assert_eq!(ledger.budget[0].percent, None);
+    }
+
+    #[test]
+    fn a_ledger_without_percent_lines_writes_neither_field() {
+        let mut ledger = Ledger::default();
+        line(
+            &mut ledger,
+            json!({ "name": "Rent", "monthlyAmount": "1500" }),
+        );
+        let out = String::from_utf8(ledger.to_bytes().unwrap()).unwrap();
+        assert!(!out.contains("percent"));
+        assert!(!out.contains("incomeIds"));
+    }
+
+    #[test]
+    fn reading_brings_a_line_in_line_with_income_another_client_changed() {
+        let mut ledger = Ledger::default();
+        let salary = stream(&mut ledger, "Salary", "4000");
+        line(&mut ledger, json!({ "name": "Food", "percent": 10 }));
+        // An older client edits the income and knows nothing of percent lines.
+        let mut raw: Value = serde_json::from_slice(&ledger.to_bytes().unwrap()).unwrap();
+        for s in raw["income"].as_array_mut().unwrap() {
+            if s["id"] == salary.as_str() {
+                s["monthlyTotal"] = json!(6000);
+            }
+        }
+        let back = read(&serde_json::to_vec(&raw).unwrap()).unwrap();
+        assert_eq!(back.budget[0].monthly_amount.inner(), dec!(600));
+    }
+
+    #[test]
+    fn a_template_puts_a_percent_line_back_as_a_percent_line() {
+        let mut ledger = Ledger::default();
+        let salary = stream(&mut ledger, "Salary", "4000");
+        line(
+            &mut ledger,
+            json!({ "name": "Food", "percent": 10, "incomeIds": [salary.clone()] }),
+        );
+        let template = {
+            apply(
+                &mut ledger,
+                Op::Set {
+                    kind: Kind::Template,
+                    id: String::new(),
+                    record: json!({ "name": "Lean", "items": [] }),
+                },
+            )
+            .unwrap();
+            ledger.templates.last().unwrap().id.clone()
+        };
+        // Switching to the empty template saves the percent line as a template.
+        apply(
+            &mut ledger,
+            Op::TemplateActivate {
+                id: template,
+                keep_current: true,
+            },
+        )
+        .unwrap();
+        assert!(ledger.budget.is_empty());
+        let saved = ledger.templates.last().unwrap().id.clone();
+        set(
+            &mut ledger,
+            Kind::Income,
+            &salary,
+            json!({ "monthlyTotal": "5000" }),
+        );
+        apply(
+            &mut ledger,
+            Op::TemplateActivate {
+                id: saved,
+                keep_current: false,
+            },
+        )
+        .unwrap();
+        let food = &ledger.budget[0];
+        assert_eq!(food.percent.map(|p| p.inner()), Some(dec!(10)));
+        assert_eq!(food.income_ids, vec![salary]);
+        assert_eq!(food.monthly_amount.inner(), dec!(500));
     }
 }

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { keepLayout, layoutOf, type Layout } from "./layout";
   import Modal from "./Modal.svelte";
   import { SvelteSet } from "svelte/reactivity";
   import TypesPanel from "./TypesPanel.svelte";
@@ -9,12 +10,14 @@
     type AccountView,
     type BucketView,
     type BudgetView,
+    type IncomeView,
     type TemplateView,
   } from "./ledger";
   import type { Overview } from "./lib";
 
   let {
     budget,
+    income,
     accounts,
     buckets,
     budgetTypes,
@@ -24,6 +27,7 @@
     onchanged,
   }: {
     budget: BudgetView[];
+    income: IncomeView[];
     accounts: AccountView[];
     buckets: BucketView[];
     budgetTypes: string[];
@@ -38,13 +42,19 @@
   let busy = $state(false);
   let error = $state("");
   let confirmDelete = $state<BudgetView | null>(null);
-  let view = $state<"cards" | "table">("table");
+  let view = $state<Layout>(layoutOf("budget", "table"));
   let managingTypes = $state(false);
   let managingTemplates = $state(false);
 
   let name = $state("");
   let kind = $state("");
   let monthly = $state("");
+  // A line is a fixed amount or a share of income: all of it, or the streams
+  // picked. The amount a share comes to is worked out in Rust, not here.
+  let byPercent = $state(false);
+  let percent = $state("");
+  let allIncome = $state(true);
+  let incomeIds = $state<string[]>([]);
   let accountId = $state("");
   let bucketId = $state("");
   let notes = $state("");
@@ -115,6 +125,10 @@
     name = item?.name ?? "";
     kind = item?.kind ?? budgetTypes[0] ?? "Living";
     monthly = item?.monthlyAmount ?? "";
+    byPercent = item?.percent != null;
+    percent = item?.percent ?? "";
+    incomeIds = item?.incomeIds ?? [];
+    allIncome = incomeIds.length === 0;
     accountId = item?.accountId ?? "";
     bucketId = item?.bucketId ?? "";
     notes = item?.notes ?? "";
@@ -146,7 +160,9 @@
         record: {
           name: name.trim(),
           type: kind,
-          monthlyAmount: monthly.trim() || "0",
+          monthlyAmount: byPercent ? undefined : monthly.trim() || "0",
+          percent: byPercent ? percent.trim() || "0" : null,
+          incomeIds: byPercent && !allIncome ? incomeIds : [],
           accountId,
           bucketId,
           notes: notes.trim(),
@@ -193,8 +209,8 @@
   <h2>Monthly budget</h2>
   <div class="controls">
     <div class="toggle">
-      <button class:on={view === "cards"} onclick={() => (view = "cards")}>Cards</button>
-      <button class:on={view === "table"} onclick={() => (view = "table")}>Table</button>
+      <button class:on={view === "cards"} onclick={() => (view = keepLayout("budget", "cards"))}>Cards</button>
+      <button class:on={view === "table"} onclick={() => (view = keepLayout("budget", "table"))}>Table</button>
     </div>
     <button onclick={() => (managingTypes = !managingTypes)}>Types</button>
     <button onclick={() => (managingTemplates = !managingTemplates)}>Templates</button>
@@ -240,10 +256,48 @@
         {#each budgetTypes as type (type)}<option value={type}>{type}</option>{/each}
       </select>
     </label>
-    <label class="field">
+    <div class="field">
       <span>Monthly amount</span>
-      <input bind:value={monthly} inputmode="decimal" required />
-    </label>
+      <div class="toggle">
+        <button type="button" class:on={!byPercent} onclick={() => (byPercent = false)}>$ amount</button>
+        <button type="button" class:on={byPercent} onclick={() => (byPercent = true)}>% of income</button>
+      </div>
+    </div>
+    {#if byPercent}
+      <label class="field">
+        <span>Percent</span>
+        <input bind:value={percent} inputmode="decimal" placeholder="7" required />
+      </label>
+      <div class="field">
+        <span>Of income from</span>
+        <div class="streams">
+          <label class="check">
+            <input type="checkbox" bind:checked={allIncome} /> Every stream
+          </label>
+          {#if !allIncome}
+            {#each income as stream (stream.id)}
+              <label class="check">
+                <input type="checkbox" value={stream.id} bind:group={incomeIds} />
+                {stream.name} <span class="muted">{money(stream.monthlyTotal)}</span>
+              </label>
+            {:else}
+              <span class="muted">No income streams yet.</span>
+            {/each}
+          {/if}
+        </div>
+      </div>
+      {#if editing?.percent != null}
+        <p class="note">
+          Last saved as {editing.percent}% of {money(editing.percentOf)}: {money(editing.monthlyAmount)}
+          a month. It follows that income as it changes.
+        </p>
+      {/if}
+    {:else}
+      <label class="field">
+        <span>Monthly amount</span>
+        <input bind:value={monthly} inputmode="decimal" required />
+      </label>
+    {/if}
     <label class="field">
       <span>Paid from</span>
       <select bind:value={accountId}>
@@ -323,6 +377,9 @@
           </div>
           <div class="card-name">{item.name}</div>
           <div class="card-figure">{money(item.monthlyAmount)}</div>
+          {#if item.percent != null}
+            <div class="card-note">{item.percent}% of {money(item.percentOf)}</div>
+          {/if}
           <div class="card-note">
             {item.split.map((s) => `${s.owner} ${money(s.amount)}`).join(" · ")}
           </div>
@@ -345,6 +402,7 @@
         <div class="row-main">
           <div class="row-name">{item.name}</div>
           <div class="row-meta">
+            {#if item.percent != null}{item.percent}% of {money(item.percentOf)} · {/if}
             {#if item.accountName}from {item.accountName} · {/if}
             {#if item.draws > 0}
               {item.draws} planned draw{item.draws === 1 ? "" : "s"}
@@ -402,5 +460,15 @@
   }
   .confirm-text {
     margin: 0 0 0.4rem;
+  }
+  .streams {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+  .check {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
   }
 </style>

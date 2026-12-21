@@ -56,6 +56,8 @@ pub struct AccountView {
     /// How many buckets are kept here. Above zero, the total is their cash
     /// and cannot be typed.
     pub bucket_count: usize,
+    /// Whether this account holds cash that buckets can be kept in.
+    pub holds_cash: bool,
 }
 
 #[derive(Serialize)]
@@ -119,6 +121,12 @@ pub struct BudgetView {
     pub name: String,
     pub kind: String,
     pub monthly_amount: String,
+    /// Set for a line kept as a share of income: the percent, as entered.
+    pub percent: Option<String>,
+    /// The streams that share is of; empty means all income.
+    pub income_ids: Vec<String>,
+    /// What those streams bring in each month, which the percent is taken of.
+    pub percent_of: Option<String>,
     pub account_id: String,
     pub account_name: String,
     pub bucket_id: String,
@@ -484,6 +492,7 @@ fn accounts_of(doc: &Ledger) -> Vec<AccountView> {
                 debts: amount(debts),
                 debt_count: account.debts.len(),
                 net: amount(net),
+                holds_cash: ledger_writer::holds_money(account),
                 bucket_count: if ledger_writer::bucket_sum(doc, account).is_some() {
                     doc.buckets
                         .iter()
@@ -585,6 +594,9 @@ fn budget_of(doc: &Ledger) -> Vec<BudgetView> {
             name: item.name.clone(),
             kind: item.kind.clone(),
             monthly_amount: amount(item.monthly_amount),
+            percent: item.percent.map(|p| p.inner().normalize().to_string()),
+            income_ids: item.income_ids.clone(),
+            percent_of: item.percent.map(|_| amount(item.income_basis(&doc.income))),
             account_id: item.account_id.clone(),
             account_name: name_of_account(doc, &item.account_id),
             bucket_id: item.bucket_id.clone(),

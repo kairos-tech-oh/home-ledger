@@ -23,6 +23,8 @@ export interface AccountView {
   secures: string;
   /** Buckets kept here; above zero, the total is their cash. */
   bucketCount: number;
+  /** Whether this account holds cash that buckets can be kept in. */
+  holdsCash: boolean;
 }
 
 export interface BucketView {
@@ -70,6 +72,12 @@ export interface BudgetView {
   name: string;
   kind: string;
   monthlyAmount: string;
+  /** Set for a line kept as a share of income: the percent, as entered. */
+  percent: string | null;
+  /** The streams that share is of; empty means all income. */
+  incomeIds: string[];
+  /** What those streams bring in each month. */
+  percentOf: string | null;
   accountId: string;
   accountName: string;
   bucketId: string;

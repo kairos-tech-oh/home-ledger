@@ -40,6 +40,8 @@ impl Writer {
                     name: b.name.clone(),
                     kind: b.kind.clone(),
                     monthly_amount: b.monthly_amount,
+                    percent: b.percent,
+                    income_ids: b.income_ids.clone(),
                     bucket_id: b.bucket_id.clone(),
                 })
                 .collect();
@@ -64,11 +66,25 @@ impl Writer {
             } else {
                 String::new()
             };
+            // Likewise its streams. A share of streams that are all gone would
+            // read as a share of all income, so it comes back as the amount it
+            // was saved at instead.
+            let income_ids: Vec<String> = item
+                .income_ids
+                .iter()
+                .filter(|id| ledger.income.iter().any(|s| &s.id == *id))
+                .cloned()
+                .collect();
+            let percent = item
+                .percent
+                .filter(|_| item.income_ids.is_empty() || !income_ids.is_empty());
             budget.push(clean::budget(
                 BudgetItem {
                     name: item.name.clone(),
                     kind: item.kind.clone(),
                     monthly_amount: item.monthly_amount,
+                    percent,
+                    income_ids,
                     bucket_id,
                     ..Default::default()
                 },

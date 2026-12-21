@@ -154,6 +154,26 @@ pub fn budget(mut record: BudgetItem, keep: &str) -> Result<BudgetItem, WriteErr
         record.kind = DEFAULT_BUDGET_TYPES[0].to_string();
     }
     record.monthly_amount = cents(record.monthly_amount).abs();
+    record.percent = cents_opt(record.percent).map(Money::abs);
+    if record
+        .percent
+        .is_some_and(|p| p.inner() > rust_decimal::Decimal::ONE_HUNDRED)
+    {
+        return refuse("a share of income can be at most 100%");
+    }
+    if record.percent.is_some() {
+        record.income_ids.truncate(caps::INCOME);
+        let mut ids: Vec<String> = Vec::new();
+        for id in &record.income_ids {
+            let id = valid_id(id);
+            if !id.is_empty() && !ids.contains(&id) {
+                ids.push(id);
+            }
+        }
+        record.income_ids = ids;
+    } else {
+        record.income_ids.clear();
+    }
     record.account_id = valid_id(&record.account_id);
     record.bucket_id = valid_id(&record.bucket_id);
     record.notes = plain(&record.notes, NOTES_MAX);
@@ -547,6 +567,20 @@ fn template_item(mut record: TemplateItem) -> Option<TemplateItem> {
         record.kind = DEFAULT_BUDGET_TYPES[0].to_string();
     }
     record.monthly_amount = cents(record.monthly_amount).abs();
+    record.percent = cents_opt(record.percent)
+        .map(Money::abs)
+        .filter(|p| p.inner() <= rust_decimal::Decimal::ONE_HUNDRED);
+    if record.percent.is_some() {
+        record.income_ids.truncate(caps::INCOME);
+        record.income_ids = record
+            .income_ids
+            .iter()
+            .map(|id| valid_id(id))
+            .filter(|id| !id.is_empty())
+            .collect();
+    } else {
+        record.income_ids.clear();
+    }
     record.bucket_id = valid_id(&record.bucket_id);
     Some(record)
 }

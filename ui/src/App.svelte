@@ -19,6 +19,8 @@
   import UpdateBanner from "./UpdateBanner.svelte";
   import UnlockScreen from "./UnlockScreen.svelte";
   import NameThisComputer from "./NameThisComputer.svelte";
+  import Welcome from "./Welcome.svelte";
+  import { finishGuide, wantsGuide } from "./guide";
   import { encryption } from "./encryption";
   import { ledger as ledgerApi, money, type LedgerView } from "./ledger";
   import { storage, type Setup } from "./storage";
@@ -83,6 +85,17 @@
 
   const firstRun = $derived(setup !== null && !setup.setupComplete);
 
+  // The first-run guide, once storage is set up. Never in demo mode: what is
+  // entered there would be thrown away.
+  let guiding = $state(false);
+
+  function endGuide(page?: string) {
+    finishGuide();
+    guiding = false;
+    tab = "dashboard";
+    if (page) open(page);
+  }
+
   // Applied to the document rather than a wrapper, because the ground is
   // painted on body and the window behind it is transparent.
   $effect(() => {
@@ -119,6 +132,7 @@
       ]);
       revision += 1;
       if (setup && !setup.setupComplete) tab = "storage";
+      guiding = !!setup?.setupComplete && !privacy.demo && !!view && wantsGuide(view);
     } catch (e) {
       // A read refused because the ledger is encrypted and this machine has
       // no key: offer to unlock rather than showing an error.
@@ -244,7 +258,7 @@
   </div>
 </header>
 
-{#if !firstRun && !locked}
+{#if !firstRun && !locked && !guiding}
   <div class="nav-row">
     <NavMenu {groups} current={tab} onchoose={(page) => (tab = page)} />
   </div>
@@ -281,7 +295,9 @@
     </p>
   {/if}
 
-  {#if tab === "storage" && setup}
+  {#if guiding && view}
+    <Welcome {view} {overview} onchanged={load} onfinish={endGuide} />
+  {:else if tab === "storage" && setup}
     <Storage {setup} {stores} {firstRun} onchanged={(next) => { setup = next; load(); }} />
   {:else if tab === "dashboard"}
     <Dashboard {revision} onchanged={load} onopen={open} />
@@ -317,6 +333,7 @@
   {:else if tab === "budget" && view}
     <Budget
       budget={view.budget}
+      income={view.income}
       accounts={view.accounts}
       buckets={view.buckets}
       budgetTypes={view.budgetTypes}

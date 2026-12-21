@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { keepLayout, layoutOf, type Layout } from "./layout";
   import { SvelteSet } from "svelte/reactivity";
   import AccountForm from "./AccountForm.svelte";
   import { accountKinds, kindLabel, ledger, money, type AccountView } from "./ledger";
@@ -26,7 +27,7 @@
   let busy = $state(false);
   let error = $state("");
   let confirmDelete = $state<AccountView | null>(null);
-  let view = $state<"cards" | "table">("cards");
+  let view = $state<Layout>(layoutOf("accounts", "cards"));
 
   const open = $derived(adding || editing !== null);
 
@@ -144,8 +145,8 @@
   <h2>{accounts.length} accounts</h2>
   <div class="controls">
     <div class="toggle">
-      <button class:on={view === "cards"} onclick={() => (view = "cards")}>Cards</button>
-      <button class:on={view === "table"} onclick={() => (view = "table")}>Table</button>
+      <button class:on={view === "cards"} onclick={() => (view = keepLayout("accounts", "cards"))}>Cards</button>
+      <button class:on={view === "table"} onclick={() => (view = keepLayout("accounts", "table"))}>Table</button>
     </div>
     <button class:on={arranging} onclick={() => (arranging = !arranging)}>
       {arranging ? "Done arranging" : "Arrange"}
