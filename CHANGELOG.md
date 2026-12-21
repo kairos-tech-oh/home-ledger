@@ -10,6 +10,8 @@ described here but have no tags of their own.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-20
+
 ### Added
 - **A guide for a new ledger.** A ledger with nothing in it opens on a short
   guide: income, accounts (typed in or connected), a budget, then each
