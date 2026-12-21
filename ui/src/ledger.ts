@@ -708,14 +708,14 @@ export interface Shape {
   headingWeight?: number;
 }
 
-/** A style from the sponsor pack: a built-in style with a shape laid over it. */
+/** A style from the sponsor pack: its own stylesheet, or a built-in style it starts from. */
 export interface PackStyle {
   id: string;
   name: string;
-  base: "terminal" | "finance" | "trading";
+  base: "terminal" | "trading";
   shape: Shape;
-  /** Worn always in this mode, for colours that suit only one. */
-  mode?: "light" | "dark";
+  /** Its own rules, each scoped to this style's id, for light and dark alike. */
+  css?: string;
   light?: Palette;
   dark?: Palette;
 }

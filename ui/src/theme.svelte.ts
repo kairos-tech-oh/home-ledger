@@ -1,6 +1,6 @@
 // The look, in four parts chosen per device:
 //
-// - style: the shape of things (Terminal, Finance or Trading), set in CSS;
+// - style: the shape of things (Terminal, Trading or a sponsor style's own sheet), set in CSS;
 // - mode: light, dark, or as the device is set;
 // - colours: the style's own, or a colour theme kept in the ledger;
 // - depth: flat, soft or deep, how far panels stand off the page.
@@ -10,13 +10,12 @@
 // a token it leaves out keeps the style's own colour.
 import type { ColorTheme, PackStyle, Palette, Shape } from "./ledger";
 
-export type Style = "terminal" | "finance" | "trading";
+export type Style = "terminal" | "trading";
 export type Mode = "light" | "dark" | "system";
 export type Depth = "flat" | "soft" | "deep";
 
 export const STYLES: [Style, string][] = [
   ["terminal", "Terminal"],
-  ["finance", "Finance"],
   ["trading", "Trading"],
 ];
 export const MODES: [Mode, string][] = [
@@ -310,10 +309,26 @@ function wearShape(root: HTMLElement, shape: Shape | null) {
 export const packStyle = (): PackStyle | null =>
   look.styles.find((s) => s.id === look.style) ?? null;
 
-/** The built-in style underneath: the one chosen, or the one a pack style starts from. */
-export function baseStyle(): Style {
-  const base = packStyle()?.base ?? look.style;
-  return oneOf<Style>(base, STYLES, "terminal");
+/** The built-in style underneath, or "own" for a pack style that brings its own sheet. */
+export function baseStyle(): Style | "own" {
+  const pack = packStyle();
+  if (pack?.css) return "own";
+  return oneOf<Style>(pack?.base ?? look.style, STYLES, "terminal");
+}
+
+/** A pack style's sheet sits in one style element, replaced whenever the style changes. */
+function wearSheet(css: string) {
+  let sheet = document.getElementById("pack-style");
+  if (!css) {
+    sheet?.remove();
+    return;
+  }
+  if (!sheet) {
+    sheet = document.createElement("style");
+    sheet.id = "pack-style";
+    document.head.appendChild(sheet);
+  }
+  if (sheet.textContent !== css) sheet.textContent = css;
 }
 
 // --------------------------------------------------------------- apply
@@ -321,11 +336,11 @@ export function baseStyle(): Style {
 export function applyTheme() {
   const root = document.documentElement;
   const pack = packStyle();
-  const dark = pack?.mode
-    ? pack.mode === "dark"
-    : look.mode === "dark" || (look.mode === "system" && !!prefersDark?.matches);
+  const dark = look.mode === "dark" || (look.mode === "system" && !!prefersDark?.matches);
   look.dark = dark;
-  root.dataset.theme = baseStyle();
+  const base = baseStyle();
+  wearSheet(base === "own" ? (pack?.css ?? "") : "");
+  root.dataset.theme = base === "own" ? pack!.id : base;
   wearShape(root, pack?.shape ?? null);
   root.dataset.mode = dark ? "dark" : "light";
   root.dataset.depth = look.depth;

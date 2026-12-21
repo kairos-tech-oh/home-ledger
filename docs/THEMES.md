@@ -5,7 +5,7 @@ kept per device:
 
 | Part | Choices | What it changes |
 | --- | --- | --- |
-| Style | Terminal, Finance, Trading | Type, spacing, shapes: how panels, rows, tabs and buttons are drawn |
+| Style | Terminal, Trading, sponsor styles | Type, spacing, shapes: how panels, rows, tabs and buttons are drawn |
 | Light or dark | Light, Dark, Device | Which set of colours is worn. The sun or moon beside Sync switches it in one click |
 | Depth | Flat, Soft, Deep | How far panels, menus and pop-ups stand off the page |
 | Colours | The style's own, or a colour theme | Every colour |
@@ -86,8 +86,8 @@ red is money owed. A theme that swaps them makes the screens harder to read.
   format, so do not rename a token), and how a theme is worn: as inline custom properties on
   `<html>`, which beat any style's own.
 - `ui/src/app.css`: Terminal, in light and dark, and the fallback for every token.
-- `ui/src/theme-finance.css` and `ui/src/theme-trading.css`: the other styles, each scoped to
-  `data-theme`.
+- `ui/src/theme-trading.css`: Trading, scoped to `data-theme`. A sponsor style brings its own
+  sheet, scoped to its id (see docs/SPONSORING.md), worn in a `<style id="pack-style">`.
 - `ui/src/theme-depth.css`: depth, as one layer loaded after the styles. It sets only shadows
   and the sheen, never a colour, border or size, so a style is free to draw things its own way
   and still has depth.

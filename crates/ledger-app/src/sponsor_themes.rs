@@ -18,6 +18,7 @@
 use crate::commands::{Answer, CommandError, apply_via};
 use crate::state::AppState;
 use ledger_config::Secret;
+use ledger_domain::css::{scope_css, scope_of};
 use ledger_domain::styles::{Style, clean_style};
 use ledger_domain::themes::{Theme, clean_theme};
 use serde::{Deserialize, Serialize};
@@ -110,10 +111,18 @@ pub fn read_theme(file: &str, text: &str) -> Option<Theme> {
     Some(theme)
 }
 
-/// A style file from the pack, given the id its file name fixes.
-pub fn read_style(file: &str, text: &str) -> Option<Style> {
-    let raw: Value = serde_json::from_str(text).ok()?;
+/// A style file from the pack, given the id its file name fixes. Its sheet, written against
+/// `:style`, is moved to that id; a sheet that fails the check skips the whole style.
+pub fn read_style(file: &str, text: &str, sheet: Option<&str>) -> Option<Style> {
+    let mut raw: Value = serde_json::from_str(text).ok()?;
     let id = style_id(file);
+    let obj = raw.as_object_mut()?;
+    obj.remove("css");
+    obj.insert("id".into(), Value::String(id.clone()));
+    if let Some(sheet) = sheet {
+        let scoped = scope_css(sheet, ":style", &scope_of(&id))?;
+        obj.insert("css".into(), Value::String(scoped));
+    }
     let mut style = clean_style(&raw, || id.clone())?;
     style.id = id;
     Some(style)
@@ -517,7 +526,7 @@ async fn fetch_folder(
     let mut out = Vec::new();
     for entry in entries
         .into_iter()
-        .filter(|e| e.kind == "file" && e.name.ends_with(".json"))
+        .filter(|e| e.kind == "file" && (e.name.ends_with(".json") || e.name.ends_with(".css")))
         .take(MAX_FILES)
     {
         if entry.size > MAX_FILE_BYTES {
@@ -563,9 +572,17 @@ pub async fn sponsor_themes_check(state: &AppState) -> Answer<Checked> {
             None => out.skipped.push(name),
         }
     }
+    let style_files = style_files.unwrap_or_default();
+    let sheet = |json: &str| {
+        let css = format!("{}.css", json.trim_end_matches(".json"));
+        style_files
+            .iter()
+            .find(|(n, _)| *n == css)
+            .map(|(_, t)| t.as_str())
+    };
     let mut styles = Vec::new();
-    for (name, text) in style_files.unwrap_or_default() {
-        match read_style(&name, &text) {
+    for (name, text) in style_files.iter().filter(|(n, _)| n.ends_with(".json")) {
+        match read_style(name, text, sheet(name)) {
             Some(style) => styles.push(style),
             None => out.skipped.push(format!("{STYLES_FOLDER}/{name}")),
         }
@@ -620,21 +637,44 @@ mod tests {
     #[test]
     fn a_style_file_gets_an_id_of_its_own_and_only_its_safe_shape() {
         let text = r#"{ "id": "0123456789abcdef0123456789abcdef", "name": "Ledger",
-            "base": "finance", "shape": { "font": "serif", "corners": 0, "size": 99 } }"#;
-        let style = read_style("ledger.json", text).unwrap();
+            "base": "trading", "shape": { "font": "serif", "corners": 0, "size": 99 } }"#;
+        let style = read_style("ledger.json", text, None).unwrap();
         assert_eq!(style.id, style_id("ledger.json"));
         assert_ne!(style.id, theme_id("ledger.json"));
-        assert_eq!(style.base, "finance");
+        assert_eq!(style.base, "trading");
         assert_eq!(style.shape.font.as_deref(), Some("serif"));
         assert_eq!((style.shape.corners, style.shape.size), (Some(0), None));
-        assert!(read_style("x.json", "{}").is_none());
-        assert!(read_style("x.json", "not json").is_none());
+        assert!(read_style("x.json", "{}", None).is_none());
+        assert!(read_style("x.json", "not json", None).is_none());
+    }
+
+    #[test]
+    fn a_styles_sheet_is_moved_to_its_own_id_or_the_style_is_skipped() {
+        let text = r#"{ "name": "Study", "css": ":root { smuggled: in }" }"#;
+        let sheet = ":style { --text: #222; }\n:style[data-mode=\"dark\"] { --text: #eee; }";
+        let style = read_style("study.json", text, Some(sheet)).unwrap();
+        let scope = format!(":root[data-theme=\"{}\"]", style_id("study.json"));
+        assert!(style.css.starts_with(&format!("{scope} {{")));
+        assert!(style.css.contains(&format!("{scope}[data-mode=\"dark\"]")));
+        assert!(!style.css.contains("smuggled"));
+        assert!(read_style("study.json", text, Some("body { color: red }")).is_none());
+        assert!(read_style("study.json", text, None).unwrap().css.is_empty());
     }
 
     #[test]
     fn checking_styles_again_updates_in_place() {
-        let first = read_style("a.json", r#"{ "name": "A", "shape": { "lines": 1 } }"#).unwrap();
-        let changed = read_style("a.json", r#"{ "name": "A", "shape": { "lines": 2 } }"#).unwrap();
+        let first = read_style(
+            "a.json",
+            r#"{ "name": "A", "shape": { "lines": 1 } }"#,
+            None,
+        )
+        .unwrap();
+        let changed = read_style(
+            "a.json",
+            r#"{ "name": "A", "shape": { "lines": 2 } }"#,
+            None,
+        )
+        .unwrap();
         let todo = plan(vec![changed.clone()], std::slice::from_ref(&first));
         assert_eq!(
             (todo.add.len(), todo.update, todo.unchanged),
