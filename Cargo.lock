@@ -1834,7 +1834,7 @@ dependencies = [
 
 [[package]]
 name = "hl"
-version = "0.5.2"
+version = "0.5.3"
 dependencies = [
  "chrono",
  "clap",
@@ -1864,7 +1864,7 @@ dependencies = [
 
 [[package]]
 name = "home-ledger"
-version = "0.5.2"
+version = "0.5.3"
 dependencies = [
  "async-trait",
  "ledger-app",
@@ -2439,7 +2439,7 @@ checksum = "bbd2bcb4c963f2ddae06a2efc7e9f3591312473c50c6685e1f298068316e66fe"
 
 [[package]]
 name = "ledger-app"
-version = "0.5.2"
+version = "0.5.3"
 dependencies = [
  "async-trait",
  "ledger-config",
@@ -2462,7 +2462,7 @@ dependencies = [
 
 [[package]]
 name = "ledger-config"
-version = "0.5.2"
+version = "0.5.3"
 dependencies = [
  "base64 0.22.1",
  "directories",
@@ -2478,7 +2478,7 @@ dependencies = [
 
 [[package]]
 name = "ledger-domain"
-version = "0.5.2"
+version = "0.5.3"
 dependencies = [
  "rust_decimal",
  "rust_decimal_macros",
@@ -2490,7 +2490,7 @@ dependencies = [
 
 [[package]]
 name = "ledger-math"
-version = "0.5.2"
+version = "0.5.3"
 dependencies = [
  "ledger-domain",
  "rust_decimal",
@@ -2501,7 +2501,7 @@ dependencies = [
 
 [[package]]
 name = "ledger-store"
-version = "0.5.2"
+version = "0.5.3"
 dependencies = [
  "argon2",
  "async-trait",
@@ -2522,7 +2522,7 @@ dependencies = [
 
 [[package]]
 name = "ledger-writer"
-version = "0.5.2"
+version = "0.5.3"
 dependencies = [
  "ledger-domain",
  "ledger-math",
