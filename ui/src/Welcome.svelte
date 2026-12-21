@@ -251,7 +251,7 @@
     width: 1.3rem;
     height: 1.3rem;
     border-radius: 50%;
-    border: 1px solid var(--hairline);
+    border: var(--line, 1px) solid var(--hairline);
     font-size: 0.7rem;
   }
   .now .num {
@@ -282,7 +282,7 @@
     gap: 0.6rem;
     margin-top: 1.2rem;
     padding-top: 0.8rem;
-    border-top: 1px solid var(--hairline);
+    border-top: var(--line, 1px) solid var(--hairline);
   }
   .spacer {
     flex: 1;

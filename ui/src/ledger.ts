@@ -617,6 +617,8 @@ export interface LedgerView {
   accountOrder: string[];
   /** Colour themes made for this ledger; which one is worn is chosen per device. */
   themes: ColorTheme[];
+  /** Styles from the sponsor pack; which style is worn is chosen per device. */
+  styles: PackStyle[];
   paydays: PaydayView[];
   members: string[];
   budgetTypes: string[];
@@ -679,7 +681,9 @@ export type Op =
   | { op: "dashboard-set"; dashboard: { v: 1; widgets: Widget[] } }
   | { op: "account-order-set"; order: string[] }
   | { op: "theme-set"; theme: ColorTheme }
-  | { op: "theme-delete"; id: string };
+  | { op: "theme-delete"; id: string }
+  | { op: "style-set"; style: PackStyle }
+  | { op: "style-delete"; id: string };
 
 /** Token name to hex colour, for one mode. A token left out keeps the style's own. */
 export type Palette = Record<string, string>;
@@ -690,6 +694,25 @@ export interface ColorTheme {
   name: string;
   light: Palette;
   dark: Palette;
+}
+
+/** What a pack style changes; anything left out keeps its base style's own. */
+export interface Shape {
+  font?: "mono" | "sans" | "humanist" | "geometric" | "serif" | "rounded";
+  size?: number;
+  corners?: number;
+  density?: "compact" | "regular" | "roomy";
+  lines?: number;
+  headingCase?: "upper" | "normal";
+  headingWeight?: number;
+}
+
+/** A style from the sponsor pack: a built-in style with a shape laid over it. */
+export interface PackStyle {
+  id: string;
+  name: string;
+  base: "terminal" | "finance" | "trading";
+  shape: Shape;
 }
 
 export type RecordKind =

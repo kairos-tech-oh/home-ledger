@@ -345,7 +345,7 @@
     .line {
       grid-template-columns: 7rem minmax(9rem, 1fr) 8rem 9rem 1.6rem 1.6rem;
       padding-bottom: 0.4rem;
-      border-bottom: 1px solid var(--hairline);
+      border-bottom: var(--line, 1px) solid var(--hairline);
     }
     .line > :first-child {
       grid-column: 1 / -1;

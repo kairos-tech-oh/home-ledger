@@ -372,6 +372,8 @@ pub struct LedgerView {
     pub account_order: Vec<String>,
     /// Colour themes made for this ledger, as stored.
     pub themes: Vec<ledger_domain::themes::Theme>,
+    /// Styles from the sponsor pack, as stored.
+    pub styles: Vec<ledger_domain::styles::Style>,
     /// Saved budgets, as stored: oldest first.
     pub templates: Vec<TemplateView>,
     /// Every type the budget uses, in the order they are filed under.
@@ -404,6 +406,7 @@ pub async fn ledger(state: &AppState) -> Answer<LedgerView> {
         templates: templates_of(&doc),
         account_order: doc.account_order(),
         themes: doc.themes(),
+        styles: doc.styles(),
         paydays: ledger_math::payday::paydays(&doc)
             .into_iter()
             .map(|day| PaydayView {

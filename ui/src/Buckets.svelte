@@ -676,7 +676,7 @@
     display: inline-block;
     width: 6rem;
     height: 3px;
-    border-radius: 2px;
+    border-radius: calc(2px * var(--round, 1));
     background: var(--hairline);
     overflow: hidden;
   }

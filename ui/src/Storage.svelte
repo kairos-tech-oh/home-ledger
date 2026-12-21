@@ -3,16 +3,17 @@
     DEPTHS,
     MODES,
     STYLES,
+    baseStyle,
     look,
     readThemeFile,
     setColors,
+    setCustomStyles,
     setCustomThemes,
     setDepth,
     setMode,
     setStyle,
     styleColors,
     themeFile,
-    type Style,
   } from "./theme.svelte";
   import ThemeEditor from "./ThemeEditor.svelte";
   import SponsorThemes from "./SponsorThemes.svelte";
@@ -464,9 +465,14 @@
               id="style"
               class="setting-control"
               value={look.style}
-              onchange={(e) => setStyle(e.currentTarget.value as Style)}
+              onchange={(e) => setStyle(e.currentTarget.value)}
             >
               {#each STYLES as [value, label] (value)}<option {value}>{label}</option>{/each}
+              {#if look.styles.length}
+                <optgroup label="Sponsor styles">
+                  {#each look.styles as s (s.id)}<option value={s.id}>{s.name}</option>{/each}
+                </optgroup>
+              {/if}
             </select>
           </div>
           <div class="setting">
@@ -556,7 +562,7 @@
           </div>
           {#if themeNote}<p class="ok theme-msg">{themeNote}</p>{/if}
           {#if themeError && !importing}<p class="error theme-msg">{themeError}</p>{/if}
-          {#if look.style === "terminal"}
+          {#if baseStyle() === "terminal"}
             <div class="setting">
               <div class="setting-text">
                 <label class="setting-name" for="opacity">Window opacity</label>
@@ -588,7 +594,13 @@
             </div>
           {/if}
         </div>
-        <SponsorThemes onchanged={async () => setCustomThemes((await ledgerApi.read()).themes)} />
+        <SponsorThemes
+          onchanged={async () => {
+            const view = await ledgerApi.read();
+            setCustomThemes(view.themes);
+            setCustomStyles(view.styles);
+          }}
+        />
         {#if editingTheme}
           <ThemeEditor
             theme={editingTheme}
@@ -733,7 +745,7 @@
     gap: 1.5rem;
     align-items: center;
     padding: 0.9rem 0;
-    border-bottom: 1px solid var(--hairline);
+    border-bottom: var(--line, 1px) solid var(--hairline);
   }
   .setting:last-child {
     border-bottom: none;
@@ -779,7 +791,7 @@
     flex-wrap: wrap;
     gap: 0.35rem;
     padding: 0 0 0.9rem;
-    border-bottom: 1px solid var(--hairline);
+    border-bottom: var(--line, 1px) solid var(--hairline);
   }
   .theme-msg {
     margin: 0.5rem 0 0;
@@ -793,8 +805,8 @@
     appearance: none;
     width: 2.4rem;
     height: 1.35rem;
-    border-radius: 999px;
-    border: 1px solid var(--hairline);
+    border-radius: calc(999px * var(--round, 1));
+    border: var(--line, 1px) solid var(--hairline);
     background: var(--raised-strong);
     position: relative;
     cursor: pointer;
@@ -832,8 +844,8 @@
     gap: 0.5rem;
   }
   .stores li {
-    border: 1px solid var(--hairline);
-    border-radius: 0.5rem;
+    border: var(--line, 1px) solid var(--hairline);
+    border-radius: calc(0.5rem * var(--round, 1));
     padding: 0.75rem 0.9rem;
     background: var(--raised);
   }

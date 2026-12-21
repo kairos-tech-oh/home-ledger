@@ -46,7 +46,7 @@
 <style>
   .breakdown {
     background: var(--raised);
-    border-radius: 0.5rem;
+    border-radius: calc(0.5rem * var(--round, 1));
     padding: 0.75rem 0.9rem;
     min-width: 0;
   }
@@ -85,7 +85,7 @@
   .track {
     display: block;
     height: 4px;
-    border-radius: 2px;
+    border-radius: calc(2px * var(--round, 1));
     background: var(--hairline);
     overflow: hidden;
     margin-top: 0.15rem;

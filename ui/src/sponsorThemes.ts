@@ -26,6 +26,8 @@ export interface SignInCheck {
 export interface Checked {
   added: string[];
   updated: string[];
+  addedStyles: string[];
+  updatedStyles: string[];
   unchanged: number;
   skipped: string[];
 }

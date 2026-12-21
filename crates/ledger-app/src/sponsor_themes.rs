@@ -18,6 +18,7 @@
 use crate::commands::{Answer, CommandError, apply_via};
 use crate::state::AppState;
 use ledger_config::Secret;
+use ledger_domain::styles::{Style, clean_style};
 use ledger_domain::themes::{Theme, clean_theme};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -33,6 +34,7 @@ pub const REPO: &str = "home-ledger-sponsor-theme-packs";
 pub const REPO_ID: u64 = 1_505_096_303;
 /// The folder of theme files in it.
 const FOLDER: &str = "themes";
+const STYLES_FOLDER: &str = "styles";
 /// Where the sign-in is kept in the keychain.
 pub const TOKEN_ID: &str = "github-sponsor-themes";
 /// The label these edits carry in the change history.
@@ -77,8 +79,17 @@ fn configured() -> Answer<()> {
 /// always lands on the same theme. 128-bit FNV-1a, as 32 lowercase hex digits,
 /// which is the shape every id in the ledger takes.
 pub fn theme_id(file: &str) -> String {
+    pack_id("sponsor-theme", file)
+}
+
+// Styles hash under their own prefix, so a style never shares a theme's id.
+pub fn style_id(file: &str) -> String {
+    pack_id("sponsor-style", file)
+}
+
+fn pack_id(kind: &str, file: &str) -> String {
     let mut hash: u128 = 0x6c62_272e_07bb_0142_62b8_2175_6295_c58d;
-    for byte in format!("sponsor-theme:{file}").bytes() {
+    for byte in format!("{kind}:{file}").bytes() {
         hash ^= u128::from(byte);
         hash = hash.wrapping_mul(0x0000_0000_0100_0000_0000_0000_0000_013b);
     }
@@ -99,22 +110,59 @@ pub fn read_theme(file: &str, text: &str) -> Option<Theme> {
     Some(theme)
 }
 
-/// What a check would do: themes to add, themes to update, and how many are
+/// A style file from the pack, given the id its file name fixes.
+pub fn read_style(file: &str, text: &str) -> Option<Style> {
+    let raw: Value = serde_json::from_str(text).ok()?;
+    let id = style_id(file);
+    let mut style = clean_style(&raw, || id.clone())?;
+    style.id = id;
+    Some(style)
+}
+
+/// Something the pack delivers, matched to what the ledger has by id.
+pub trait PackItem: PartialEq {
+    fn id(&self) -> &str;
+}
+
+impl PackItem for Theme {
+    fn id(&self) -> &str {
+        &self.id
+    }
+}
+
+impl PackItem for Style {
+    fn id(&self) -> &str {
+        &self.id
+    }
+}
+
+/// What a check would do: items to add, items to update, and how many are
 /// already as the pack has them.
-#[derive(Debug, Default, PartialEq, Eq)]
-pub struct Plan {
-    pub add: Vec<Theme>,
-    pub update: Vec<Theme>,
+#[derive(Debug, PartialEq, Eq)]
+pub struct Plan<T> {
+    pub add: Vec<T>,
+    pub update: Vec<T>,
     pub unchanged: usize,
 }
 
-pub fn plan(pack: Vec<Theme>, have: &[Theme]) -> Plan {
+// Derived Default would ask T for Default, which a plan never needs.
+impl<T> Default for Plan<T> {
+    fn default() -> Self {
+        Self {
+            add: Vec::new(),
+            update: Vec::new(),
+            unchanged: 0,
+        }
+    }
+}
+
+pub fn plan<T: PackItem>(pack: Vec<T>, have: &[T]) -> Plan<T> {
     let mut out = Plan::default();
-    for theme in pack {
-        match have.iter().find(|t| t.id == theme.id) {
-            None => out.add.push(theme),
-            Some(stored) if *stored == theme => out.unchanged += 1,
-            Some(_) => out.update.push(theme),
+    for item in pack {
+        match have.iter().find(|t| t.id() == item.id()) {
+            None => out.add.push(item),
+            Some(stored) if *stored == item => out.unchanged += 1,
+            Some(_) => out.update.push(item),
         }
     }
     out
@@ -405,19 +453,22 @@ async fn usable(state: &AppState) -> Answer<Token> {
 pub struct Checked {
     pub added: Vec<String>,
     pub updated: Vec<String>,
+    pub added_styles: Vec<String>,
+    pub updated_styles: Vec<String>,
+    /// Themes and styles already as the pack has them.
     pub unchanged: usize,
-    /// Files in the pack that are not themes this app can read.
+    /// Files in the pack that are not themes or styles this app can read.
     pub skipped: Vec<String>,
 }
 
-/// Fetches the pack and brings its themes into the ledger: new ones added,
-/// changed ones updated, the rest left alone.
-pub async fn sponsor_themes_check(state: &AppState) -> Answer<Checked> {
-    configured()?;
-    state.not_in_demo("bring in sponsor themes")?;
-    let token = usable(state).await?;
-    let client = http()?;
-
+/// One folder of the pack as (file name, text), or `None` for a folder it lacks.
+async fn fetch_folder(
+    client: &reqwest::Client,
+    state: &AppState,
+    token: &Token,
+    folder: &str,
+    skipped: &mut Vec<String>,
+) -> Answer<Option<Vec<(String, String)>>> {
     #[derive(Deserialize)]
     struct Entry {
         name: String,
@@ -427,7 +478,7 @@ pub async fn sponsor_themes_check(state: &AppState) -> Answer<Checked> {
     }
     let listing = client
         .get(format!(
-            "https://api.github.com/repos/{OWNER}/{REPO}/contents/{FOLDER}"
+            "https://api.github.com/repos/{OWNER}/{REPO}/contents/{folder}"
         ))
         .bearer_auth(&token.access)
         .header("Accept", "application/vnd.github+json")
@@ -442,6 +493,7 @@ pub async fn sponsor_themes_check(state: &AppState) -> Answer<Checked> {
                 "GitHub no longer accepts this sign-in; sign in again",
             ));
         }
+        404 if folder != FOLDER => return Ok(None),
         403 | 404 => {
             return Err(message(format!(
                 "{} does not have the sponsor themes. They come with sponsoring \
@@ -462,20 +514,19 @@ pub async fn sponsor_themes_check(state: &AppState) -> Answer<Checked> {
     }
     let entries: Vec<Entry> = listing.json().await.map_err(message)?;
 
-    let mut pack = Vec::new();
-    let mut out = Checked::default();
+    let mut out = Vec::new();
     for entry in entries
         .into_iter()
         .filter(|e| e.kind == "file" && e.name.ends_with(".json"))
         .take(MAX_FILES)
     {
         if entry.size > MAX_FILE_BYTES {
-            out.skipped.push(entry.name);
+            skipped.push(entry.name);
             continue;
         }
         let text = client
             .get(format!(
-                "https://api.github.com/repos/{OWNER}/{REPO}/contents/{FOLDER}/{}",
+                "https://api.github.com/repos/{OWNER}/{REPO}/contents/{folder}/{}",
                 entry.name
             ))
             .bearer_auth(&token.access)
@@ -488,25 +539,69 @@ pub async fn sponsor_themes_check(state: &AppState) -> Answer<Checked> {
             .text()
             .await
             .map_err(message)?;
-        match read_theme(&entry.name, &text) {
-            Some(theme) => pack.push(theme),
-            None => out.skipped.push(entry.name),
+        out.push((entry.name, text));
+    }
+    Ok(Some(out))
+}
+
+/// Fetches the pack and brings its themes and styles into the ledger: new ones
+/// added, changed ones updated, the rest left alone.
+pub async fn sponsor_themes_check(state: &AppState) -> Answer<Checked> {
+    configured()?;
+    state.not_in_demo("bring in sponsor themes")?;
+    let token = usable(state).await?;
+    let client = http()?;
+    let mut out = Checked::default();
+
+    let theme_files = fetch_folder(&client, state, &token, FOLDER, &mut out.skipped).await?;
+    let style_files = fetch_folder(&client, state, &token, STYLES_FOLDER, &mut out.skipped).await?;
+
+    let mut themes = Vec::new();
+    for (name, text) in theme_files.unwrap_or_default() {
+        match read_theme(&name, &text) {
+            Some(theme) => themes.push(theme),
+            None => out.skipped.push(name),
+        }
+    }
+    let mut styles = Vec::new();
+    for (name, text) in style_files.unwrap_or_default() {
+        match read_style(&name, &text) {
+            Some(style) => styles.push(style),
+            None => out.skipped.push(format!("{STYLES_FOLDER}/{name}")),
         }
     }
 
-    let have = crate::commands::shown(state).await?.ledger.themes();
-    let todo = plan(pack, &have);
-    out.unchanged = todo.unchanged;
+    let doc = crate::commands::shown(state).await?.ledger;
+    let (have_themes, have_styles) = (doc.themes(), doc.styles());
+
+    let todo = plan(themes, &have_themes);
+    out.unchanged += todo.unchanged;
     for theme in todo.add.into_iter().chain(todo.update) {
-        let added = !have.iter().any(|t| t.id == theme.id);
+        let added = !have_themes.iter().any(|t| t.id == theme.id);
         let name = theme.name.clone();
         let value = serde_json::to_value(&theme).map_err(message)?;
         apply_via(state, json!({ "op": "theme-set", "theme": value }), VIA).await?;
         if added {
-            out.added.push(name);
+            &mut out.added
         } else {
-            out.updated.push(name);
+            &mut out.updated
         }
+        .push(name);
+    }
+
+    let todo = plan(styles, &have_styles);
+    out.unchanged += todo.unchanged;
+    for style in todo.add.into_iter().chain(todo.update) {
+        let added = !have_styles.iter().any(|s| s.id == style.id);
+        let name = style.name.clone();
+        let value = serde_json::to_value(&style).map_err(message)?;
+        apply_via(state, json!({ "op": "style-set", "style": value }), VIA).await?;
+        if added {
+            &mut out.added_styles
+        } else {
+            &mut out.updated_styles
+        }
+        .push(name);
     }
     Ok(out)
 }
@@ -521,6 +616,31 @@ mod tests {
         "light": { "ground": "#ecf2f5", "accent": "#0b6a80" },
         "dark": { "ground": "#0b161d", "accent": "#4cc7d9" }
     }"##;
+
+    #[test]
+    fn a_style_file_gets_an_id_of_its_own_and_only_its_safe_shape() {
+        let text = r#"{ "id": "0123456789abcdef0123456789abcdef", "name": "Ledger",
+            "base": "finance", "shape": { "font": "serif", "corners": 0, "size": 99 } }"#;
+        let style = read_style("ledger.json", text).unwrap();
+        assert_eq!(style.id, style_id("ledger.json"));
+        assert_ne!(style.id, theme_id("ledger.json"));
+        assert_eq!(style.base, "finance");
+        assert_eq!(style.shape.font.as_deref(), Some("serif"));
+        assert_eq!((style.shape.corners, style.shape.size), (Some(0), None));
+        assert!(read_style("x.json", "{}").is_none());
+        assert!(read_style("x.json", "not json").is_none());
+    }
+
+    #[test]
+    fn checking_styles_again_updates_in_place() {
+        let first = read_style("a.json", r#"{ "name": "A", "shape": { "lines": 1 } }"#).unwrap();
+        let changed = read_style("a.json", r#"{ "name": "A", "shape": { "lines": 2 } }"#).unwrap();
+        let todo = plan(vec![changed.clone()], std::slice::from_ref(&first));
+        assert_eq!(
+            (todo.add.len(), todo.update, todo.unchanged),
+            (0, vec![changed], 0)
+        );
+    }
 
     #[test]
     fn a_files_theme_id_is_fixed_by_its_name_and_shaped_like_every_id() {

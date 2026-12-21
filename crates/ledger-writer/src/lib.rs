@@ -16,6 +16,7 @@ pub mod import;
 mod layout;
 pub mod reconcile;
 mod retirement;
+mod styles;
 mod templates;
 mod themes;
 mod types;
@@ -253,6 +254,13 @@ pub enum Op {
     ThemeDelete {
         id: String,
     },
+    /// Add a style, or replace the one with the same id.
+    StyleSet {
+        style: Value,
+    },
+    StyleDelete {
+        id: String,
+    },
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -355,6 +363,8 @@ impl Writer {
             Op::AccountOrderSet { order } => self.account_order_set(ledger, order)?,
             Op::ThemeSet { theme } => self.theme_set(ledger, theme)?,
             Op::ThemeDelete { id } => self.theme_delete(ledger, id)?,
+            Op::StyleSet { style } => self.style_set(ledger, style)?,
+            Op::StyleDelete { id } => self.style_delete(ledger, id)?,
         };
         // A line kept as a share of income follows the income, whichever
         // edit moved it, and the history says so.

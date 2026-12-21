@@ -226,7 +226,7 @@
     gap: 0.6rem;
     align-items: baseline;
     background: rgba(var(--ground), 0.85);
-    border-radius: 0.3rem;
+    border-radius: calc(0.3rem * var(--round, 1));
     padding: 0.1rem 0.4rem;
     font-size: 0.7rem;
     pointer-events: none;

@@ -266,8 +266,8 @@
 <style>
   .widget {
     background: var(--surface);
-    border: 1px solid var(--hairline);
-    border-radius: 0.6rem;
+    border: var(--line, 1px) solid var(--hairline);
+    border-radius: calc(0.6rem * var(--round, 1));
     padding: 0.85rem 0.95rem;
     display: flex;
     flex-direction: column;
@@ -380,7 +380,7 @@
   .track {
     display: block;
     height: 5px;
-    border-radius: 3px;
+    border-radius: calc(3px * var(--round, 1));
     background: var(--hairline);
     overflow: hidden;
   }
@@ -401,7 +401,7 @@
     height: 8px;
   }
   .bar2 span {
-    border-radius: 3px;
+    border-radius: calc(3px * var(--round, 1));
   }
   .roth {
     background: var(--positive);

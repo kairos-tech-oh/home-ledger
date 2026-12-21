@@ -210,17 +210,17 @@
     padding: 0 0.5rem 0.3rem;
     font-size: 0.72rem;
     color: var(--dim);
-    border-bottom: 1px solid var(--hairline);
+    border-bottom: var(--line, 1px) solid var(--hairline);
   }
   .plan-row {
     list-style: none;
-    border-bottom: 1px solid var(--hairline);
+    border-bottom: var(--line, 1px) solid var(--hairline);
   }
   .plan-line {
     width: 100%;
     text-align: left;
     border: 0;
-    border-radius: 0.25rem;
+    border-radius: calc(0.25rem * var(--round, 1));
     padding: 0.45rem 0.5rem;
     white-space: normal;
   }
@@ -250,7 +250,7 @@
     margin: 0 0 0.4rem;
     padding: 0.35rem 0.75rem 0.35rem 1.5rem;
     background: var(--raised);
-    border-radius: 0.25rem;
+    border-radius: calc(0.25rem * var(--round, 1));
     font-size: 0.8rem;
     color: var(--dim);
   }

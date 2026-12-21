@@ -93,7 +93,7 @@
   .thanks {
     margin-top: 0.8rem;
     padding-top: 0.6rem;
-    border-top: 1px solid var(--hairline);
+    border-top: var(--line, 1px) solid var(--hairline);
   }
   .thanks h4 {
     margin: 0.4rem 0 0.3rem;

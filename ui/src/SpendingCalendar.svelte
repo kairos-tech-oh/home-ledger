@@ -175,7 +175,7 @@
 <style>
   .calendar {
     background: var(--raised);
-    border-radius: 0.5rem;
+    border-radius: calc(0.5rem * var(--round, 1));
     padding: 0.75rem 0.9rem;
     margin: 0.75rem 0;
     min-width: 0;
@@ -247,6 +247,6 @@
     display: inline-block;
     width: 10px;
     height: 10px;
-    border-radius: 2px;
+    border-radius: calc(2px * var(--round, 1));
   }
 </style>

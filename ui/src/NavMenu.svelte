@@ -124,8 +124,8 @@
     flex-direction: column;
     gap: 0.1rem;
     background: var(--menu);
-    border: 1px solid var(--hairline);
-    border-radius: 0.4rem;
+    border: var(--line, 1px) solid var(--hairline);
+    border-radius: calc(0.4rem * var(--round, 1));
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
   }
   .menu::before {

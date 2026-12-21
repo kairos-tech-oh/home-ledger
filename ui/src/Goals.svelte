@@ -235,7 +235,7 @@
   .bar {
     display: block;
     height: 6px;
-    border-radius: 3px;
+    border-radius: calc(3px * var(--round, 1));
     background: color-mix(in srgb, var(--positive) 15%, transparent);
     overflow: hidden;
     margin: 0.35rem 0 0.15rem;

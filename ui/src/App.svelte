@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from "svelte";
-  import { look, setCustomThemes, toggleDark } from "./theme.svelte";
+  import { baseStyle, look, setCustomStyles, setCustomThemes, toggleDark } from "./theme.svelte";
   import { api, type Overview, type StoreStatus, type SyncState } from "./lib";
   import Storage from "./Storage.svelte";
   import Accounts from "./Accounts.svelte";
@@ -100,7 +100,7 @@
   // painted on body and the window behind it is transparent.
   $effect(() => {
     if (setup) {
-      const alpha = look.style === "terminal" ? setup.opacity : 1;
+      const alpha = baseStyle() === "terminal" ? setup.opacity : 1;
       document.documentElement.style.setProperty("--surface-alpha", String(alpha));
     }
   });
@@ -111,6 +111,12 @@
     // Only from a real read: before one, the device's copy of the worn theme stands.
     const themes = view?.themes;
     if (themes) untrack(() => setCustomThemes(themes));
+  });
+
+  // Sponsor styles too, the same way.
+  $effect(() => {
+    const styles = view?.styles;
+    if (styles) untrack(() => setCustomStyles(styles));
   });
 
   // The ledger is encrypted and this machine does not hold the key yet.
@@ -391,7 +397,7 @@
   }
   .nav-row {
     padding: 0 1rem 0.5rem;
-    border-bottom: 1px solid var(--hairline);
+    border-bottom: var(--line, 1px) solid var(--hairline);
   }
   .sync {
     display: flex;

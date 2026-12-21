@@ -59,9 +59,9 @@
     gap: 0.5rem 1rem;
     margin: 0.75rem 0 0;
     padding: 0.55rem 0.8rem;
-    border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+    border: var(--line, 1px) solid color-mix(in srgb, var(--accent) 45%, transparent);
     background: color-mix(in srgb, var(--accent) 10%, transparent);
-    border-radius: 0.4rem;
+    border-radius: calc(0.4rem * var(--round, 1));
   }
   .actions {
     display: flex;

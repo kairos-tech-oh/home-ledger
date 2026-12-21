@@ -107,9 +107,9 @@ body {
 
 button {
   font: inherit;
-  padding: 0.25rem 0.6rem;
-  border-radius: 0.3rem;
-  border: 1px solid var(--hairline);
+  padding: calc(0.25rem * var(--density, 1)) calc(0.6rem * var(--density, 1));
+  border-radius: calc(0.3rem * var(--round, 1));
+  border: var(--line, 1px) solid var(--hairline);
   background: transparent;
   color: inherit;
   cursor: pointer;
@@ -137,7 +137,7 @@ select:focus-visible {
    row actions do. */
 button.bare {
   border-color: transparent;
-  padding: 0.15rem 0.4rem;
+  padding: calc(0.15rem * var(--density, 1)) calc(0.4rem * var(--density, 1));
   color: var(--dim);
 }
 
@@ -154,9 +154,9 @@ input,
 select,
 textarea {
   font: inherit;
-  padding: 0.3rem 0.45rem;
-  border-radius: 0.25rem;
-  border: 1px solid var(--hairline);
+  padding: calc(0.3rem * var(--density, 1)) calc(0.45rem * var(--density, 1));
+  border-radius: calc(0.25rem * var(--round, 1));
+  border: var(--line, 1px) solid var(--hairline);
   background: var(--raised);
   color: inherit;
 }
@@ -170,7 +170,7 @@ select {
   background-image: var(--chevron);
   background-repeat: no-repeat;
   background-position: right 0.55rem center;
-  padding-right: 1.6rem;
+  padding-right: calc(1.6rem * var(--density, 1));
   cursor: pointer;
 }
 
@@ -205,14 +205,14 @@ input::placeholder {
 
 /* Full width. The plugin fills its window and so should this. */
 .page {
-  padding: 0 1rem 2rem;
+  padding: 0 calc(1rem * var(--density, 1)) calc(2rem * var(--density, 1));
 }
 
 .section-head {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 1rem;
+  gap: calc(1rem * var(--density, 1));
   margin: 0.75rem 0 0.5rem;
 }
 
@@ -228,14 +228,14 @@ input::placeholder {
 .tiles {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
-  gap: 0.6rem;
+  gap: calc(0.6rem * var(--density, 1));
   margin-bottom: 1rem;
 }
 
 .tile {
-  border: 1px solid var(--hairline);
-  border-radius: 0.5rem;
-  padding: 0.7rem 0.9rem;
+  border: var(--line, 1px) solid var(--hairline);
+  border-radius: calc(0.5rem * var(--round, 1));
+  padding: calc(0.7rem * var(--density, 1)) calc(0.9rem * var(--density, 1));
   background: var(--surface);
 }
 
@@ -266,17 +266,17 @@ input::placeholder {
   padding: 0;
   margin: 0;
   display: grid;
-  gap: 1px;
+  gap: calc(1px * var(--density, 1));
 }
 
 .row {
   display: grid;
   grid-template-columns: 1fr auto auto;
   align-items: center;
-  gap: 0.75rem;
-  padding: 0.4rem 0.6rem;
-  border-radius: 0.3rem;
-  border: 1px solid transparent;
+  gap: calc(0.75rem * var(--density, 1));
+  padding: calc(0.4rem * var(--density, 1)) calc(0.6rem * var(--density, 1));
+  border-radius: calc(0.3rem * var(--round, 1));
+  border: var(--line, 1px) solid transparent;
 }
 
 .row:hover {
@@ -313,7 +313,7 @@ input::placeholder {
 
 .row-actions {
   display: flex;
-  gap: 0.1rem;
+  gap: calc(0.1rem * var(--density, 1));
   align-items: center;
 }
 
@@ -322,26 +322,26 @@ input::placeholder {
 .cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
-  gap: 0.5rem;
+  gap: calc(0.5rem * var(--density, 1));
 }
 
 .card {
-  border: 1px solid var(--hairline);
-  border-radius: 0.5rem;
-  padding: 0.6rem 0.75rem;
+  border: var(--line, 1px) solid var(--hairline);
+  border-radius: calc(0.5rem * var(--round, 1));
+  padding: calc(0.6rem * var(--density, 1)) calc(0.75rem * var(--density, 1));
   background: var(--surface);
   display: grid;
   /* A card never grows past its column; long content wraps or truncates. */
   grid-template-columns: minmax(0, 1fr);
   min-width: 0;
-  gap: 0.15rem;
+  gap: calc(0.15rem * var(--density, 1));
   align-content: start;
 }
 
 .card-top {
   display: flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: calc(0.4rem * var(--density, 1));
   min-width: 0;
 }
 
@@ -378,14 +378,14 @@ input::placeholder {
 
 .card-actions {
   display: flex;
-  gap: 0.1rem;
+  gap: calc(0.1rem * var(--density, 1));
   margin-top: 0.15rem;
 }
 
 /* A pair of buttons that pick between two ways of seeing the same list. */
 .toggle {
   display: flex;
-  gap: 0.2rem;
+  gap: calc(0.2rem * var(--density, 1));
 }
 
 .toggle button.on {
@@ -398,11 +398,11 @@ input::placeholder {
 .group-head {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
-  padding: 0.35rem 0.6rem;
+  gap: calc(0.6rem * var(--density, 1));
+  padding: calc(0.35rem * var(--density, 1)) calc(0.6rem * var(--density, 1));
   margin-top: 0.9rem;
   background: var(--raised);
-  border-radius: 0.3rem;
+  border-radius: calc(0.3rem * var(--round, 1));
 }
 
 .group-total {
@@ -431,9 +431,9 @@ input::placeholder {
 
 .pill {
   font-size: 0.68rem;
-  padding: 0.05rem 0.4rem;
-  border-radius: 0.25rem;
-  border: 1px solid currentColor;
+  padding: calc(0.05rem * var(--density, 1)) calc(0.4rem * var(--density, 1));
+  border-radius: calc(0.25rem * var(--round, 1));
+  border: var(--line, 1px) solid currentColor;
   white-space: nowrap;
 }
 
@@ -474,21 +474,21 @@ input::placeholder {
 /* --------------------------------------------------------------- forms */
 
 .panel {
-  border: 1px solid var(--hairline);
-  border-radius: 0.5rem;
-  padding: 0.8rem;
+  border: var(--line, 1px) solid var(--hairline);
+  border-radius: calc(0.5rem * var(--round, 1));
+  padding: calc(0.8rem * var(--density, 1));
   margin: 0.6rem 0;
   background: var(--surface);
   display: grid;
-  gap: 0.45rem;
+  gap: calc(0.45rem * var(--density, 1));
 }
 
 .modal {
   width: min(34rem, calc(100vw - 2rem));
   max-height: calc(100vh - 2rem);
-  padding: 0.4rem;
-  border: 1px solid var(--hairline);
-  border-radius: 0.5rem;
+  padding: calc(0.4rem * var(--density, 1));
+  border: var(--line, 1px) solid var(--hairline);
+  border-radius: calc(0.5rem * var(--round, 1));
   background: var(--menu);
   color: var(--text);
   overflow: auto;
@@ -500,7 +500,7 @@ input::placeholder {
 
 .modal.wide {
   width: min(56rem, calc(100vw - 2rem));
-  padding: 0.9rem 1.1rem;
+  padding: calc(0.9rem * var(--density, 1)) calc(1.1rem * var(--density, 1));
 }
 
 .modal .panel,
@@ -509,11 +509,11 @@ input::placeholder {
 }
 
 .modal .panel h3 {
-  padding-right: 1.6rem;
+  padding-right: calc(1.6rem * var(--density, 1));
 }
 
 .modal .warn-box {
-  padding: 0.7rem 2rem 0.6rem 0.8rem;
+  padding: calc(0.7rem * var(--density, 1)) calc(2rem * var(--density, 1)) calc(0.6rem * var(--density, 1)) calc(0.8rem * var(--density, 1));
 }
 
 .modal-close {
@@ -522,7 +522,7 @@ input::placeholder {
   right: 0.5rem;
   font-size: 1rem;
   line-height: 1;
-  padding: 0.2rem 0.45rem;
+  padding: calc(0.2rem * var(--density, 1)) calc(0.45rem * var(--density, 1));
 }
 
 .modal .error {
@@ -539,7 +539,7 @@ input::placeholder {
   display: grid;
   grid-template-columns: 9rem 1fr;
   align-items: center;
-  gap: 0.6rem;
+  gap: calc(0.6rem * var(--density, 1));
 }
 
 .field > span:first-child {
@@ -559,7 +559,7 @@ input::placeholder {
 
 .actions {
   display: flex;
-  gap: 0.35rem;
+  gap: calc(0.35rem * var(--density, 1));
   flex-wrap: wrap;
 }
 
@@ -577,9 +577,9 @@ input::placeholder {
 
 .warn-box {
   background: var(--warn-tint);
-  border: 1px solid var(--warn-edge);
-  border-radius: 0.3rem;
-  padding: 0.4rem 0.6rem;
+  border: var(--line, 1px) solid var(--warn-edge);
+  border-radius: calc(0.3rem * var(--round, 1));
+  padding: calc(0.4rem * var(--density, 1)) calc(0.6rem * var(--density, 1));
   font-size: 0.78rem;
   margin: 0.3rem 0;
 }
@@ -587,7 +587,7 @@ input::placeholder {
 .empty {
   color: var(--faint);
   font-size: 0.8rem;
-  padding: 0.6rem;
+  padding: calc(0.6rem * var(--density, 1));
 }
 
 /* Blur: the real figures, hidden until the pointer is over them. The marks
@@ -602,4 +602,21 @@ input::placeholder {
 :root[data-blur] input[inputmode="decimal"]:hover,
 :root[data-blur] input[inputmode="decimal"]:focus {
   filter: none;
+}
+
+/* ------------------------------------------------------ sponsor styles */
+
+/* A sponsor style's heading choices win over whichever style is underneath. */
+:root[data-headings="upper"] :is(h1, h2, h3) {
+  text-transform: uppercase !important;
+  letter-spacing: 0.06em !important;
+}
+
+:root[data-headings="normal"] :is(h1, h2, h3) {
+  text-transform: none !important;
+  letter-spacing: normal !important;
+}
+
+:root[data-heading-weight] :is(h1, h2, h3) {
+  font-weight: var(--heading-weight) !important;
 }

@@ -436,7 +436,7 @@
   }
   .makeup-bar {
     height: 6px;
-    border-radius: 3px;
+    border-radius: calc(3px * var(--round, 1));
     background: var(--pill-blue);
     overflow: hidden;
   }
@@ -495,7 +495,7 @@
     display: flex;
     justify-content: space-between;
     gap: 1rem;
-    border-bottom: 1px solid var(--hairline);
+    border-bottom: var(--line, 1px) solid var(--hairline);
     padding-bottom: 0.3rem;
   }
   .plain li > span:last-child {
@@ -516,7 +516,7 @@
   th,
   td {
     padding: 0.3rem 0.2rem;
-    border-bottom: 1px solid var(--hairline);
+    border-bottom: var(--line, 1px) solid var(--hairline);
   }
   th:not(:first-child),
   td:not(:first-child) {
