@@ -255,12 +255,47 @@ pub struct BudgetItem {
     /// keep the label it was filed under.
     #[serde(rename = "type")]
     pub kind: String,
+    /// What the line takes each month. For a line set as a percent, this is
+    /// worked out from income on every write rather than entered, and stored
+    /// so that every figure built on it, and every older client, reads a
+    /// plain amount.
     pub monthly_amount: Money,
+    /// Set for a line budgeted as a share of income, as a percent: 7 means 7%.
+    /// Absent rather than empty when unset, so a document written before this
+    /// field reads and writes back unchanged.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub percent: Option<Money>,
+    /// With `percent`, the income streams it is a share of. Empty means all of
+    /// them.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub income_ids: Vec<String>,
     pub account_id: String,
     pub bucket_id: String,
     pub notes: String,
     #[serde(default)]
     pub expenses: Vec<PlannedExpense>,
+}
+
+impl BudgetItem {
+    /// What the streams a percent line names bring in each month, or all
+    /// income when it names none.
+    pub fn income_basis(&self, income: &[IncomeStream]) -> Money {
+        income
+            .iter()
+            .filter(|s| self.income_ids.is_empty() || self.income_ids.contains(&s.id))
+            .map(|s| s.monthly_total)
+            .sum()
+    }
+
+    /// What a percent line comes to: its share of [`Self::income_basis`].
+    /// `None` for a line with a fixed amount.
+    pub fn share_of(&self, income: &[IncomeStream]) -> Option<Money> {
+        let percent = self.percent?;
+        Some(Money::new(
+            self.income_basis(income).inner() * percent.inner()
+                / rust_decimal::Decimal::ONE_HUNDRED,
+        ))
+    }
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -350,6 +385,11 @@ pub struct TemplateItem {
     #[serde(rename = "type")]
     pub kind: String,
     pub monthly_amount: Money,
+    /// As on [`BudgetItem`]: set for a line kept as a share of income.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub percent: Option<Money>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub income_ids: Vec<String>,
     pub bucket_id: String,
 }
 

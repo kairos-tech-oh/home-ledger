@@ -317,6 +317,7 @@
   {:else if tab === "budget" && view}
     <Budget
       budget={view.budget}
+      income={view.income}
       accounts={view.accounts}
       buckets={view.buckets}
       budgetTypes={view.budgetTypes}

@@ -156,6 +156,8 @@ pub fn scramble(real: &Ledger, seed: u64) -> Ledger {
         statement(r, factor(seed, &r.id));
     }
     ledger_writer::reconcile::card_balances(&mut l);
+    // A share of income stays that share of the made-up income.
+    ledger_writer::percent_lines(&mut l);
     ledger_writer::bucket_balances(&mut l);
     l
 }

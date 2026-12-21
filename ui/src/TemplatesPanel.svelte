@@ -48,6 +48,8 @@
       name: line.name,
       type: line.kind,
       monthlyAmount: line.monthlyAmount,
+      percent: line.percent,
+      incomeIds: line.incomeIds,
       bucketId: line.bucketId,
     }));
     run(async () => {
