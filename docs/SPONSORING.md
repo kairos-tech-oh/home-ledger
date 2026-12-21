@@ -95,6 +95,40 @@ and its Discussions hold early access and the vote.
   email, says where to find their reward and asks the $5 and higher tiers
   what name, if any, to list.
 
+## Sponsor themes in the app
+
+Settings → Appearance has a **Sponsor themes** panel
+(`crates/ledger-app/src/sponsor_themes.rs`). A sponsor signs in to GitHub once
+through the Home Ledger GitHub App, then **Check for new sponsor themes** reads
+`themes/` in the theme pack repository and adds new themes and updates changed
+ones. Whether they may read it is GitHub's decision, so the open source code
+gives nothing away.
+
+- Each file's theme id is fixed by its file name, so renaming a file makes it a
+  new theme. Removing a file leaves the theme with everyone who has it.
+- The sign-in uses GitHub's device flow, which needs no secret in the app, and
+  is limited to the theme repository. It is kept in the keychain and renewed
+  when it runs out.
+- The panel is hidden until `CLIENT_ID` in that file is set.
+
+### Creating the GitHub App
+
+In the organization: Settings → Developer settings → GitHub Apps → New GitHub
+App.
+
+1. **Name:** anything not yet taken on GitHub, such as "Home Ledger Sponsor
+   Themes". **Homepage URL:** the public repository.
+2. Leave **Callback URL** empty and **Request user authorization (OAuth)
+   during installation** off. Tick **Enable Device Flow**.
+3. Under **Webhook**, untick **Active**.
+4. **Repository permissions → Contents: Read-only.** Nothing else.
+5. **Where can this GitHub App be installed?** Only on this account.
+6. Create it. Leave user token expiration on. No client secret or private key
+   is needed; do not generate either.
+7. **Install App** → the organization → **Only select repositories** →
+   `home-ledger-sponsor-theme-packs`.
+8. Put the **Client ID** (it starts with `Iv`) in `CLIENT_ID`.
+
 ## Setting up GitHub Sponsors
 
 The Sponsor button in the app opens `https://github.com/sponsors/kairos-tech-oh`

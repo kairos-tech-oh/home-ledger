@@ -3,6 +3,7 @@
 //! file is the only place that knows the work is reached through Tauri.
 
 use ledger_app::bank as bk;
+use ledger_app::sponsor_themes as sth;
 use ledger_app::{Answer, AppState};
 use ledger_app::{
     bucket_detail as bd, commands as cmd, dashboard as dash, encryption as enc, planning as plan,
@@ -62,6 +63,13 @@ forward! {
     forget_api_key() -> bool => q::forget_api_key;
     has_api_key() -> bool => q::has_api_key;
     refresh_prices() -> q::Refreshed => q::refresh_prices;
+
+    sponsor_themes_status() -> sth::Status => sth::sponsor_themes_status;
+    sponsor_themes_sign_in() -> sth::SignIn => sth::sponsor_themes_sign_in;
+    sponsor_themes_sign_in_check(device_code: String)
+        -> sth::SignInCheck => sth::sponsor_themes_sign_in_check;
+    sponsor_themes_sign_out() -> bool => sth::sponsor_themes_sign_out;
+    sponsor_themes_check() -> sth::Checked => sth::sponsor_themes_check;
 
     bank_status() -> bk::BankStatus => bk::bank_status;
     bank_save_keys(client_id: String, secret: String, environment: String)

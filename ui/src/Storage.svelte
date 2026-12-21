@@ -15,6 +15,7 @@
     type Style,
   } from "./theme.svelte";
   import ThemeEditor from "./ThemeEditor.svelte";
+  import SponsorThemes from "./SponsorThemes.svelte";
   import Modal from "./Modal.svelte";
   import { ledger as ledgerApi, type ColorTheme } from "./ledger";
   import PriceKey from "./PriceKey.svelte";
@@ -587,6 +588,7 @@
             </div>
           {/if}
         </div>
+        <SponsorThemes onchanged={async () => setCustomThemes((await ledgerApi.read()).themes)} />
         {#if editingTheme}
           <ThemeEditor
             theme={editingTheme}
