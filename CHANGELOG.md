@@ -10,6 +10,8 @@ described here but have no tags of their own.
 
 ## [Unreleased]
 
+## [0.5.5] - 2026-12-21
+
 ### Changed
 - **Every style is its own.** A sponsor style now brings a complete stylesheet
   of its own instead of being laid over a built-in style, so changing one
