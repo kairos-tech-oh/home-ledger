@@ -15,8 +15,8 @@ described here but have no tags of their own.
   themes: a built-in style with its own type, text size, corners, spacing,
   line weight and headings. They come in with the same check, now **Check for
   new themes and styles**, and are offered under Style in Settings →
-  Appearance A style can bring its own colours, and
-  one made for a single mode stays in it.
+  Appearance. A style can bring its own colours, and one made for a single
+  mode stays in it.
 
 ### Fixed
 - **A ledger stays unlocked after a reboot on Linux.** The key was kept in the
