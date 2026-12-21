@@ -11,6 +11,20 @@ described here but have no tags of their own.
 ## [Unreleased]
 
 ### Added
+- **A guide for a new ledger.** A ledger with nothing in it opens on a short
+  guide: income, accounts (typed in or connected), a budget, then each
+  account's cash put into buckets. Retirement, savings, goals and planning are
+  offered at the end and can wait. Its balance goes into one bucket first and
+  is moved out from there, so nothing typed in is lost.
+- **Budget lines as a percent of income**, of every stream or the ones picked.
+  The amount follows the income as it changes, and the history says when it
+  moved. A saved template keeps the percent.
+
+### Fixed
+- Accounts, Holdings, Retirement, Savings, Income and Budget remember whether
+  they were showing cards or a table, instead of going back to the default.
+
+### Added
 - **Split a charge across buckets.** In a statement, ⑂ beside a charge divides it
   between buckets: a Costco run can come partly out of Groceries, partly out of
   Gifts, and the rest out of everyday spending. Each part says how much and from
