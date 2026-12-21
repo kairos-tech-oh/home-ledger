@@ -1,6 +1,7 @@
-//! Styles from the sponsor pack: a built-in style to start from and a shape laid over it.
-//! Only named choices and bounded numbers, so a style can never carry CSS of its own.
+//! Styles from the sponsor pack: each its own stylesheet, scoped to the style, plus a shape.
+//! A style without a sheet starts from a built-in one, as styles did before sheets.
 
+use crate::css::{scope_css, scope_of};
 use crate::document::Ledger;
 use crate::text::{plain, valid_id};
 use crate::themes::{Palette, clean_palette};
@@ -11,12 +12,11 @@ pub const STYLES_KEY: &str = "styles";
 pub const MAX_STYLES: usize = 50;
 pub const STYLE_NAME_MAX: usize = 40;
 
-/// The built-in styles a sponsor style can start from.
-pub const BASES: [&str; 3] = ["terminal", "finance", "trading"];
+/// The built-in styles a sponsor style without a sheet starts from.
+pub const BASES: [&str; 2] = ["terminal", "trading"];
 pub const FONTS: [&str; 6] = ["mono", "sans", "humanist", "geometric", "serif", "rounded"];
 pub const DENSITIES: [&str; 3] = ["compact", "regular", "roomy"];
 pub const HEADING_CASES: [&str; 2] = ["upper", "normal"];
-pub const MODES: [&str; 2] = ["light", "dark"];
 
 /// What a style changes; anything left out keeps the base style's own.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -48,9 +48,9 @@ pub struct Style {
     pub name: String,
     pub base: String,
     pub shape: Shape,
-    /// Worn always in this mode, for a style whose colours suit only one.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub mode: Option<String>,
+    /// The style's own rules, every one scoped to this style's id, light and dark alike.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub css: String,
     /// The style's own colours, read like a colour theme's; a chosen theme still wins.
     #[serde(default, skip_serializing_if = "Palette::is_empty")]
     pub light: Palette,
@@ -85,7 +85,7 @@ pub fn clean_shape(raw: Option<&Value>) -> Shape {
     }
 }
 
-/// One style, or nothing when it has no name. A missing or unknown base is Terminal.
+/// One style, or nothing when it has no name or its sheet fails the check. A missing or unknown base is Terminal.
 pub fn clean_style(raw: &Value, make_id: impl FnOnce() -> String) -> Option<Style> {
     let obj = raw.as_object()?;
     let name = plain(
@@ -96,12 +96,21 @@ pub fn clean_style(raw: &Value, make_id: impl FnOnce() -> String) -> Option<Styl
         return None;
     }
     let id = valid_id(obj.get("id").and_then(Value::as_str).unwrap_or(""));
+    let id = if id.is_empty() { make_id() } else { id };
+    let css = match obj
+        .get("css")
+        .and_then(Value::as_str)
+        .filter(|c| !c.trim().is_empty())
+    {
+        Some(sheet) => scope_css(sheet, &scope_of(&id), &scope_of(&id))?,
+        None => String::new(),
+    };
     Some(Style {
-        id: if id.is_empty() { make_id() } else { id },
+        id,
         name,
         base: one_of(obj.get("base"), &BASES).unwrap_or_else(|| BASES[0].to_string()),
         shape: clean_shape(obj.get("shape")),
-        mode: one_of(obj.get("mode"), &MODES),
+        css,
         light: clean_palette(obj.get("light")),
         dark: clean_palette(obj.get("dark")),
     })
@@ -169,8 +178,12 @@ mod tests {
             clean_style(&json!({ "name": "Ledger", "base": "neon" }), || ID.into()).unwrap();
         assert_eq!((style.id.as_str(), style.base.as_str()), (ID, "terminal"));
         let style =
+            clean_style(&json!({ "name": "Ledger", "base": "trading" }), String::new).unwrap();
+        assert_eq!(style.base, "trading");
+        // Finance is gone; a style still naming it starts from Terminal.
+        let style =
             clean_style(&json!({ "name": "Ledger", "base": "finance" }), String::new).unwrap();
-        assert_eq!(style.base, "finance");
+        assert_eq!(style.base, "terminal");
     }
 
     #[test]
@@ -187,20 +200,37 @@ mod tests {
     }
 
     #[test]
-    fn a_style_carries_its_own_colours_and_mode() {
+    fn a_style_carries_its_own_colours() {
         let style = clean_style(
             &json!({ "name": "Study", "mode": "dark", "dark": { "ground": "#141B2D", "accent": "red" },
                      "light": "nonsense" }),
             || ID.into(),
         )
         .unwrap();
-        assert_eq!(style.mode.as_deref(), Some("dark"));
         assert_eq!(style.dark.len(), 1);
         assert_eq!(style.dark["ground"], "#141b2d");
         assert!(style.light.is_empty());
-        let plain = clean_style(&json!({ "name": "P", "mode": "dusk" }), || ID.into()).unwrap();
-        assert_eq!(plain.mode, None);
-        assert!(!serde_json::to_string(&plain).unwrap().contains("light"));
+        let saved = serde_json::to_string(&style).unwrap();
+        assert!(!saved.contains("light") && !saved.contains("mode"));
+    }
+
+    #[test]
+    fn a_stored_sheet_must_stay_inside_its_own_style() {
+        let own = format!(":root[data-theme=\"{ID}\"] .panel {{ color: red }}");
+        let style =
+            clean_style(&json!({ "id": ID, "name": "S", "css": own }), String::new).unwrap();
+        assert!(style.css.contains(".panel"));
+        let other = ":root[data-theme=\"ffffffffffffffffffffffffffffffff\"] .panel { color: red }";
+        assert!(
+            clean_style(&json!({ "id": ID, "name": "S", "css": other }), String::new).is_none()
+        );
+        assert!(
+            clean_style(
+                &json!({ "id": ID, "name": "S", "css": "body { x: y }" }),
+                String::new
+            )
+            .is_none()
+        );
     }
 
     #[test]

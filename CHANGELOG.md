@@ -10,6 +10,22 @@ described here but have no tags of their own.
 
 ## [Unreleased]
 
+## [0.5.5] - 2026-12-21
+
+### Changed
+- **Every style is its own.** A sponsor style now brings a complete stylesheet
+  of its own instead of being laid over a built-in style, so changing one
+  style never changes another. The app checks each sheet and lets it restyle
+  only itself.
+- **Every style has light and dark.** Navy Study gains a light mode, and Plum
+  Parlor and Walnut Bath gain dark ones; the light-or-dark switch now works
+  with every style. Choose **Check for new themes and styles** once after
+  updating to bring them in.
+
+### Removed
+- **The Finance style.** Terminal and Trading remain. Anyone using Finance
+  moves to Terminal.
+
 ## [0.5.4] - 2026-12-21
 
 ### Added

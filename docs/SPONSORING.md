@@ -149,16 +149,15 @@ has no styles yet.
 
 ### Writing a style
 
-A style file in `styles/` names a built-in style to start from and a shape laid
-over it. The base supplies the layout and its own colours; a colour theme still
-goes on top. Every field of `shape` is optional, and anything left out keeps
-the base's own:
+A style is two files in `styles/`: `name.json` with its name, shape and
+colours, and `name.css` with its rules. Each style is a complete look of its
+own, so changing one never changes another, and every style has a light and a
+dark mode, switched like any other.
 
 ```json
 {
   "homeLedgerStyle": 1,
   "name": "Ledger Paper",
-  "base": "finance",
   "shape": {
     "font": "serif",
     "size": 15,
@@ -167,33 +166,39 @@ the base's own:
     "lines": 1,
     "headingCase": "upper",
     "headingWeight": 600
-  }
+  },
+  "light": { "ground": "#f3ece0", "text": "#2e1520" },
+  "dark": { "ground": "#1d1117", "text": "#f1e6dc" }
 }
 ```
 
 | Field | Values |
 | --- | --- |
-| `base` | `terminal`, `finance` or `trading` (Terminal if missing) |
 | `font` | `mono`, `sans`, `humanist`, `geometric`, `serif`, `rounded` |
 | `size` | text size in pixels, 11 to 18; everything sized in rem follows it |
-| `corners` | rounding as a percent of the base's, 0 (square) to 300 |
+| `corners` | rounding as a multiple of the sheet's, as a percent, 0 (square) to 300 |
 | `density` | `compact`, `regular` or `roomy`: padding and gaps in the shared layout |
 | `lines` | border width in pixels, 1 or 2 |
 | `headingCase` | `upper` or `normal` |
 | `headingWeight` | 300 to 800, in hundreds |
+| `light`, `dark` | colours, with the same tokens as a colour theme; both are needed |
 
-A style can also carry its own colours, as `light` and `dark` maps with the
-same tokens as a colour theme, and a `mode` of `light` or `dark` for a style
-whose colours suit only one. A style with a `mode` is always worn in it, and
-the light-or-dark switch waits until another style is chosen. A colour theme
-chosen under Colours still wins over a style's own colours.
+The sheet is plain CSS in which every selector starts with `:style`, for
+example `:style .panel { … }` or `:style[data-mode="dark"] { --text: #eee; }`.
+The app rewrites `:style` to `:root[data-theme="<the style's id>"]`, so the
+rules apply only while that style is worn. It refuses the whole style if the
+sheet has any selector that starts anywhere else, any @-rule but `@media`
+(one level deep), an `@import` or `@font-face`, a `url()` holding anything but
+an inline SVG, a backslash escape, or more than 64 KB. A colour theme chosen
+under Colours still wins over a style's own colours.
 
-A value outside these is dropped rather than refused, so a style written for a
-newer version still loads with what this one understands. The file is data
-only: fonts come from a fixed list of families already on the computer, and no
-CSS is ever read from the pack. To try one before publishing it, save it with
-`hl apply` as `{ "op": "style-set", "style": { … } }` against a test ledger
-(`HOME_LEDGER_DIR` set to an empty folder).
+The shape and colours are cleaned as before: a value outside the table is
+dropped rather than refused, and fonts come from a fixed list of families
+already on the computer. A style without a sheet, written for 0.5.4 or earlier,
+still loads, laid over Terminal or Trading as its `base` names. The scoped sheet
+is kept in the ledger with the style, and checked again every time the ledger
+is read. `tools/check_themes.py` in the pack runs the same checks before a
+style is added.
 
 ### Creating the GitHub App
 
