@@ -41,6 +41,7 @@ pub async fn encryption_status(state: &AppState) -> Answer<Status> {
 }
 
 pub async fn status(state: &AppState) -> Answer<Status> {
+    keep_newer_envelope(state);
     // A read is what discovers what to unlock. Only worth doing when this
     // machine knows encryption is on but holds no key; otherwise the read the
     // screen just made has already found any sealed data.
@@ -74,6 +75,105 @@ fn keep(state: &AppState, key: &Key) -> bool {
             false
         }
     }
+}
+
+/// When another machine changed the passphrase or recovery code, this
+/// machine took up the new envelope the first time it opened something sealed
+/// under it; keep that in the keychain too, so the next launch starts with it.
+fn keep_newer_envelope(state: &AppState) {
+    let Some(key) = state.vault.key() else {
+        return;
+    };
+    let kept = crate::state::kept_key(state.secrets.as_ref(), &key.id);
+    if kept.is_some_and(|k| k.envelope.rev < key.envelope.rev) {
+        keep(state, &key);
+    }
+}
+
+/// The key this machine holds, once the passphrase given is shown to be the
+/// one it is wrapped under now.
+async fn checked_key(state: &AppState, passphrase: String) -> Answer<std::sync::Arc<Key>> {
+    let Some(key) = state.vault.key() else {
+        return Err(CommandError::Message("unlock the ledger first".into()));
+    };
+    let envelope = key.envelope.clone();
+    let opened =
+        tokio::task::spawn_blocking(move || sealed::unlock_with_passphrase(&envelope, &passphrase))
+            .await
+            .map_err(|e| CommandError::Message(e.to_string()))?
+            .map_err(refused)?;
+    if opened.id != key.id {
+        return Err(refused(SealError::WrongPassphrase));
+    }
+    Ok(key)
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Rewrapped {
+    /// Shown once: the new recovery code, when one was made.
+    pub recovery_code: Option<String>,
+    /// Copies that could not be reached now; they take the change when next
+    /// written.
+    pub skipped: Vec<String>,
+    /// False when there is no keychain to keep the key in.
+    pub kept: bool,
+}
+
+/// Puts the same data key under a changed envelope, keeps it, and seals
+/// everything again so the retired passphrase or code opens none of it.
+async fn rewrap(state: &AppState, key: Key, code: Option<String>) -> Answer<Rewrapped> {
+    let kept = keep(state, &key);
+    state.vault.set(true, Some(key));
+    let skipped = reseal(state).await?;
+    Ok(Rewrapped {
+        recovery_code: code,
+        skipped,
+        kept,
+    })
+}
+
+/// Changes the passphrase, after checking the current one. The recovery code
+/// stays as it was, and other machines keep working without asking: they hold
+/// the data key, which does not change.
+pub async fn encryption_change_passphrase(
+    state: &AppState,
+    current: String,
+    passphrase: String,
+) -> Answer<Rewrapped> {
+    change_passphrase(state, current, passphrase).await
+}
+
+pub async fn change_passphrase(
+    state: &AppState,
+    current: String,
+    passphrase: String,
+) -> Answer<Rewrapped> {
+    state.not_in_demo("change the passphrase")?;
+    let key = checked_key(state, current).await?;
+    let changed = tokio::task::spawn_blocking(move || key.with_passphrase(&passphrase))
+        .await
+        .map_err(|e| CommandError::Message(e.to_string()))?
+        .map_err(refused)?;
+    rewrap(state, changed, None).await
+}
+
+/// Makes a new recovery code, after checking the passphrase, and returns it
+/// to be shown once. The old code stops working.
+pub async fn encryption_new_recovery_code(
+    state: &AppState,
+    passphrase: String,
+) -> Answer<Rewrapped> {
+    new_recovery_code(state, passphrase).await
+}
+
+pub async fn new_recovery_code(state: &AppState, passphrase: String) -> Answer<Rewrapped> {
+    state.not_in_demo("replace the recovery code")?;
+    let key = checked_key(state, passphrase).await?;
+    let (changed, code) = tokio::task::spawn_blocking(move || key.with_new_recovery_code())
+        .await
+        .map_err(|e| CommandError::Message(e.to_string()))?;
+    rewrap(state, changed, Some(code)).await
 }
 
 /// Seals every copy of the ledger, the queued edits, and the local history

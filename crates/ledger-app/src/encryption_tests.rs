@@ -1,7 +1,7 @@
 //! Encryption end to end: two machines sharing one store, one turning it on.
 
 use crate::commands::apply_value;
-use crate::encryption::{disable, enable, status, unlock};
+use crate::encryption::{change_passphrase, disable, enable, new_recovery_code, status, unlock};
 use crate::state::AppState;
 use ledger_config::{Config, Places, Settings, StoreConfig};
 use ledger_store::sealed::{Kdf, is_sealed};
@@ -272,4 +272,67 @@ async fn a_machine_that_published_plain_history_before_is_unlocked_and_its_histo
     let history = crate::views::history(&desk).await.unwrap();
     let text = serde_json::to_string(&history).unwrap();
     assert!(text.contains("Gifts"), "the laptop's history reads back");
+}
+
+#[tokio::test]
+async fn a_changed_passphrase_retires_the_old_one_everywhere_and_asks_no_one_again() {
+    let root = tempfile::tempdir().unwrap();
+    let ledger = shared(root.path());
+    let desk = machine(root.path(), "desk", &ledger);
+    add_type(&desk, "Vacation fund").await;
+    let on = enable(&desk, PASSPHRASE.into(), QUICK).await.unwrap();
+    let laptop = machine(root.path(), "laptop", &ledger);
+    unlock(&laptop, PASSPHRASE.into()).await.unwrap();
+
+    assert!(
+        change_passphrase(
+            &desk,
+            "not the passphrase".into(),
+            "a brand new one!".into()
+        )
+        .await
+        .is_err()
+    );
+    change_passphrase(&desk, PASSPHRASE.into(), "a brand new one!".into())
+        .await
+        .unwrap();
+
+    // The laptop holds the same data key: it keeps reading and writing, and
+    // what it writes carries the new envelope, not the retired passphrase.
+    add_type(&laptop, "Gifts").await;
+    let envelope = ledger_store::sealed::envelope_of(&bytes(&ledger)).unwrap();
+    assert!(ledger_store::sealed::unlock_with_passphrase(&envelope, PASSPHRASE).is_err());
+    assert!(ledger_store::sealed::unlock_with_passphrase(&envelope, "a brand new one!").is_ok());
+    assert!(types(&desk).await.contains(&"Gifts".to_string()));
+
+    // A new machine opens with the new passphrase, or the unchanged recovery
+    // code, and not with the old passphrase.
+    let spare = machine(root.path(), "spare", &ledger);
+    assert!(unlock(&spare, PASSPHRASE.into()).await.is_err());
+    unlock(&spare, on.recovery_code.clone()).await.unwrap();
+    let other = machine(root.path(), "other", &ledger);
+    unlock(&other, "a brand new one!".into()).await.unwrap();
+}
+
+#[tokio::test]
+async fn a_new_recovery_code_retires_the_old_one() {
+    let root = tempfile::tempdir().unwrap();
+    let ledger = shared(root.path());
+    let desk = machine(root.path(), "desk", &ledger);
+    add_type(&desk, "Vacation fund").await;
+    let on = enable(&desk, PASSPHRASE.into(), QUICK).await.unwrap();
+
+    assert!(
+        new_recovery_code(&desk, "not the passphrase".into())
+            .await
+            .is_err()
+    );
+    let done = new_recovery_code(&desk, PASSPHRASE.into()).await.unwrap();
+    let fresh = done.recovery_code.expect("shown once");
+    assert_ne!(fresh, on.recovery_code);
+
+    let spare = machine(root.path(), "spare", &ledger);
+    assert!(unlock(&spare, on.recovery_code).await.is_err());
+    unlock(&spare, fresh).await.unwrap();
+    assert!(types(&spare).await.contains(&"Vacation fund".to_string()));
 }
