@@ -10,6 +10,18 @@ described here but have no tags of their own.
 
 ## [Unreleased]
 
+### Added
+- **Budget as a flow.** A new Flow view on the Budget page draws the month as
+  a flow diagram: each income stream runs into one total, which splits into
+  every budget type and then into its lines. Unallocated money, or a shortfall
+  when the budget is bigger than income, shows as its own band. Hover any band
+  or block for its amount and share of income. Click a type to roll its lines
+  up, or click a line to edit it.
+
+### Changed
+- Budget types take their pill colors in the order they are listed, so two
+  neighboring types never share a color.
+
 ## [0.5.6] - 2026-12-21
 
 ### Added
