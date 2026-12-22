@@ -143,6 +143,44 @@ impl StoreError {
     }
 }
 
+/// An earlier copy of the document that a store kept, to put back.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Saved {
+    /// The store's own name for this copy, passed back to load it.
+    pub id: String,
+    /// When it was saved, as `yyyy-mm-ddThh:mm:ssZ`.
+    pub saved_at: String,
+    pub size: u64,
+    /// The copy the store holds now, rather than an earlier one.
+    pub current: bool,
+}
+
+/// `yyyy-mm-ddThh:mm:ssZ` for seconds since 1970, in UTC.
+pub fn iso_from_unix(secs: i64) -> String {
+    let (y, mo, d, h, mi, s) = crate::s3::civil_from_unix(secs);
+    format!("{y:04}-{mo:02}-{d:02}T{h:02}:{mi:02}:{s:02}Z")
+}
+
+/// A provider's timestamp (`2026-12-22T14:00:00.123Z`) as `...:00Z`, the
+/// shape [`Saved::saved_at`] takes.
+pub fn tidy_time(stamp: &str) -> String {
+    match stamp.get(..19) {
+        Some(head) => format!("{head}Z"),
+        None => stamp.to_string(),
+    }
+}
+
+/// A version id from a provider, checked before it goes into a URL: letters,
+/// digits and the few marks providers use, and not absurdly long.
+pub fn version_id_ok(id: &str) -> bool {
+    !id.is_empty()
+        && id.len() <= 1024
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-' | b'+' | b'='))
+}
+
 /// One place a ledger can live.
 ///
 /// Deliberately narrow: a ledger is a single document, so this is a versioned
@@ -166,6 +204,19 @@ pub trait Store: Send + Sync {
 
     fn shelf(&self, _folder: &str) -> Option<Arc<dyn Shelf>> {
         None
+    }
+
+    /// Earlier copies this store kept, newest first: S3 object versions,
+    /// Drive revisions, a file store's own last saves. Empty when it keeps
+    /// none.
+    async fn versions(&self) -> Result<Vec<Saved>, StoreError> {
+        Ok(Vec::new())
+    }
+
+    /// One of those copies, by its id from [`Store::versions`], or `None`
+    /// when the store holds no such copy.
+    async fn load_version(&self, _id: &str) -> Result<Option<Vec<u8>>, StoreError> {
+        Ok(None)
     }
 }
 

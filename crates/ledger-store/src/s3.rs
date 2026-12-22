@@ -286,6 +286,25 @@ impl Store for S3Store {
         }
     }
 
+    async fn versions(&self) -> Result<Vec<Saved>, StoreError> {
+        self.list_versions().await
+    }
+
+    async fn load_version(&self, id: &str) -> Result<Option<Vec<u8>>, StoreError> {
+        if !version_id_ok(id) {
+            return Ok(None);
+        }
+        let query = format!("versionId={}", sigv4::encode_segment(id));
+        let (status, _, body) = self
+            .send_to("GET", &self.object_path(), &query, Vec::new(), &[])
+            .await?;
+        match status {
+            200 => Ok(Some(body)),
+            404 | 400 => Ok(None),
+            _ => Err(Self::explain(status, &body)),
+        }
+    }
+
     async fn load(&self) -> Result<Option<Snapshot>, StoreError> {
         let (status, headers, body) = self.send("GET", Vec::new(), &[]).await?;
         match status {
@@ -337,6 +356,58 @@ impl Store for S3Store {
             }) as Arc<dyn Shelf>
         })
     }
+}
+
+impl S3Store {
+    /// The object's versions, when the bucket keeps them. Without versioning
+    /// S3 lists only the current one, so there is nothing earlier to restore.
+    async fn list_versions(&self) -> Result<Vec<Saved>, StoreError> {
+        let key = self.key.trim_start_matches('/');
+        // Already in canonical order and encoding, as SigV4 signs it as given.
+        let query = format!("prefix={}&versions=", sigv4::encode_segment(key));
+        let (status, _, body) = self
+            .send_to("GET", &self.bucket_path(), &query, Vec::new(), &[])
+            .await?;
+        if status != 200 {
+            return Err(Self::explain(status, &body));
+        }
+        Ok(listed_versions(&String::from_utf8_lossy(&body), key))
+    }
+}
+
+/// The versions of exactly `key` in a ListObjectVersions reply, newest
+/// first. Delete markers are not copies, and are left out.
+fn listed_versions(xml: &str, key: &str) -> Vec<Saved> {
+    fn tag<'a>(block: &'a str, name: &str) -> Option<&'a str> {
+        let open = format!("<{name}>");
+        let start = block.find(&open)? + open.len();
+        let end = block[start..].find(&format!("</{name}>"))?;
+        Some(&block[start..start + end])
+    }
+    let unescape = |s: &str| {
+        s.replace("&lt;", "<")
+            .replace("&gt;", ">")
+            .replace("&quot;", "\"")
+            .replace("&apos;", "'")
+            .replace("&amp;", "&")
+    };
+    let mut out: Vec<Saved> = xml
+        .split("<Version>")
+        .skip(1)
+        .filter_map(|rest| rest.split_once("</Version>").map(|(block, _)| block))
+        .filter(|block| tag(block, "Key").map(unescape).as_deref() == Some(key))
+        .filter_map(|block| {
+            let id = tag(block, "VersionId")?.to_string();
+            version_id_ok(&id).then(|| Saved {
+                id,
+                saved_at: tidy_time(tag(block, "LastModified").unwrap_or("")),
+                size: tag(block, "Size").and_then(|s| s.parse().ok()).unwrap_or(0),
+                current: tag(block, "IsLatest") == Some("true"),
+            })
+        })
+        .collect();
+    out.sort_by(|a, b| b.saved_at.cmp(&a.saved_at));
+    out
 }
 
 struct S3Shelf {
@@ -397,7 +468,7 @@ fn timestamps() -> (String, String) {
 
 /// Days-from-civil, in reverse. Avoids a date dependency for the one place
 /// this crate needs a calendar.
-fn civil_from_unix(secs: i64) -> (i64, u32, u32, u32, u32, u32) {
+pub(crate) fn civil_from_unix(secs: i64) -> (i64, u32, u32, u32, u32, u32) {
     let days = secs.div_euclid(86_400);
     let rem = secs.rem_euclid(86_400);
 
@@ -558,5 +629,26 @@ mod tests {
         assert!(shelf.slot("../ledger").is_none());
         assert!(shelf.slot("a/b").is_none());
         assert!(shelf.slot("abc123").is_some());
+    }
+
+    #[test]
+    fn versions_are_read_for_this_key_only_newest_first_without_delete_markers() {
+        let xml = r#"<ListVersionsResult>
+          <Version><Key>ledger/ledger.json</Key><VersionId>v2</VersionId><IsLatest>true</IsLatest>
+            <LastModified>2026-12-22T10:00:00.000Z</LastModified><Size>200</Size></Version>
+          <DeleteMarker><Key>ledger/ledger.json</Key><VersionId>dm</VersionId></DeleteMarker>
+          <Version><Key>ledger/ledger.json</Key><VersionId>v1</VersionId><IsLatest>false</IsLatest>
+            <LastModified>2026-12-20T09:30:00.000Z</LastModified><Size>150</Size></Version>
+          <Version><Key>ledger/ledger.json.bak</Key><VersionId>other</VersionId><IsLatest>true</IsLatest>
+            <LastModified>2026-12-23T00:00:00.000Z</LastModified><Size>1</Size></Version>
+          <Version><Key>ledger/ledger.json</Key><VersionId>../bad</VersionId><IsLatest>false</IsLatest>
+            <LastModified>2026-12-19T00:00:00.000Z</LastModified><Size>1</Size></Version>
+        </ListVersionsResult>"#;
+        let found = listed_versions(xml, "ledger/ledger.json");
+        let ids: Vec<&str> = found.iter().map(|v| v.id.as_str()).collect();
+        assert_eq!(ids, ["v2", "v1"]);
+        assert!(found[0].current && !found[1].current);
+        assert_eq!(found[1].saved_at, "2026-12-20T09:30:00Z");
+        assert_eq!(found[1].size, 150);
     }
 }

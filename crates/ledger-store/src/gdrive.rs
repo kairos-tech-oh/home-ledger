@@ -248,6 +248,28 @@ fn escape(name: &str) -> String {
     name.replace('\\', "\\\\").replace('\'', "\\'")
 }
 
+/// Drive's revision list, newest first; its last entry is the current one.
+fn listed_revisions(json: &str) -> Vec<Saved> {
+    let parsed: serde_json::Value = serde_json::from_str(json).unwrap_or_default();
+    let list = parsed["revisions"].as_array().cloned().unwrap_or_default();
+    let last = list.len().saturating_sub(1);
+    let mut out: Vec<Saved> = list
+        .iter()
+        .enumerate()
+        .filter_map(|(i, r)| {
+            let id = r["id"].as_str()?.to_string();
+            version_id_ok(&id).then(|| Saved {
+                id,
+                saved_at: tidy_time(r["modifiedTime"].as_str().unwrap_or("")),
+                size: r["size"].as_str().and_then(|s| s.parse().ok()).unwrap_or(0),
+                current: i == last,
+            })
+        })
+        .collect();
+    out.reverse();
+    out
+}
+
 fn transport(error: reqwest::Error) -> StoreError {
     if error.is_timeout() || error.is_connect() {
         StoreError::Unreachable(error.to_string())
@@ -349,6 +371,61 @@ impl Store for DriveStore {
             version: self.version_of(&file_id).await?,
             body: body.to_vec(),
         }))
+    }
+
+    /// The file's revisions, which Drive keeps for about 30 days (or 100
+    /// revisions) unless one is kept forever in Drive itself.
+    async fn versions(&self) -> Result<Vec<Saved>, StoreError> {
+        let Some(file_id) = self.file_id().await? else {
+            return Ok(Vec::new());
+        };
+        let token = self.token().await?;
+        let response = self
+            .client
+            .get(format!("{API}/files/{file_id}/revisions"))
+            .bearer_auth(&token)
+            .query(&[
+                ("fields", "revisions(id,modifiedTime,size)"),
+                ("pageSize", "200"),
+            ])
+            .send()
+            .await
+            .map_err(transport)?;
+        let status = response.status().as_u16();
+        let text = response.text().await.map_err(transport)?;
+        if status != 200 {
+            return Err(explain(status, &text));
+        }
+        Ok(listed_revisions(&text))
+    }
+
+    async fn load_version(&self, id: &str) -> Result<Option<Vec<u8>>, StoreError> {
+        if !version_id_ok(id) {
+            return Ok(None);
+        }
+        let Some(file_id) = self.file_id().await? else {
+            return Ok(None);
+        };
+        let token = self.token().await?;
+        let response = self
+            .client
+            .get(format!("{API}/files/{file_id}/revisions/{id}"))
+            .bearer_auth(&token)
+            .query(&[("alt", "media")])
+            .send()
+            .await
+            .map_err(transport)?;
+        let status = response.status().as_u16();
+        let body = response.bytes().await.map_err(transport)?;
+        match status {
+            200 if body.len() as u64 <= MAX_BYTES => Ok(Some(body.to_vec())),
+            200 => Err(StoreError::TooLarge {
+                size: body.len() as u64,
+                limit: MAX_BYTES,
+            }),
+            404 => Ok(None),
+            _ => Err(explain(status, &String::from_utf8_lossy(&body))),
+        }
     }
 
     async fn save(&self, body: &[u8], expect: Expect) -> Result<Version, StoreError> {
@@ -488,5 +565,19 @@ mod tests {
     fn rate_limiting_and_outages_are_transient_so_edits_wait() {
         assert!(explain(429, "{}").is_transient());
         assert!(explain(503, "{}").is_transient());
+    }
+
+    #[test]
+    fn revisions_are_listed_newest_first_with_the_last_one_current() {
+        let json = r#"{"revisions":[
+          {"id":"r1","modifiedTime":"2026-12-01T08:00:00.000Z","size":"100"},
+          {"id":"r2","modifiedTime":"2026-12-10T08:00:00.000Z","size":"120"},
+          {"id":"r3","modifiedTime":"2026-12-22T08:00:00.000Z","size":"130"}]}"#;
+        let found = listed_revisions(json);
+        let ids: Vec<&str> = found.iter().map(|v| v.id.as_str()).collect();
+        assert_eq!(ids, ["r3", "r2", "r1"]);
+        assert!(found[0].current && !found[1].current);
+        assert_eq!(found[2].saved_at, "2026-12-01T08:00:00Z");
+        assert!(listed_revisions("not json").is_empty());
     }
 }

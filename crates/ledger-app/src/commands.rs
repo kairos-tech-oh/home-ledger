@@ -266,7 +266,13 @@ pub async fn import_preview(state: &AppState, path: String) -> Answer<ImportPrev
     let raw = tokio::fs::read(&path)
         .await
         .map_err(|e| CommandError::Message(format!("cannot read that file: {e}")))?;
-    let imported = ledger_writer::import::read(&raw)?;
+    preview_document(state, &raw).await
+}
+
+/// What making this document the ledger would do, checked the way an import
+/// is. Shared by import from a file and restoring an earlier copy.
+pub async fn preview_document(state: &AppState, raw: &[u8]) -> Answer<ImportPreview> {
+    let imported = ledger_writer::import::read(raw)?;
 
     // Whether anything would be lost tells the UI whether to warn.
     let loaded = state.live().await.engine.load().await?;
@@ -290,7 +296,13 @@ pub async fn import_apply(state: &AppState, path: String, replace: bool) -> Answ
     let raw = tokio::fs::read(&path)
         .await
         .map_err(|e| CommandError::Message(format!("cannot read that file: {e}")))?;
-    let imported = ledger_writer::import::read(&raw)?;
+    adopt_document(state, &raw, replace).await
+}
+
+/// Makes this document the ledger, cleaned as an import is, replacing what
+/// is there only when `replace` says so.
+pub async fn adopt_document(state: &AppState, raw: &[u8], replace: bool) -> Answer<ImportReport> {
+    let imported = ledger_writer::import::read(raw)?;
     state.not_in_demo("import a ledger")?;
 
     let loaded = state.live().await.engine.load().await?;

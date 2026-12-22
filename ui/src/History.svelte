@@ -1,6 +1,9 @@
 <script lang="ts">
   import { actionTone } from "./actions";
   import { ledger, money, when, type HistoryEntry } from "./ledger";
+  import RestorePoints from "./RestorePoints.svelte";
+
+  let { onchanged = () => {} }: { onchanged?: () => void } = $props();
 
   let entries = $state<HistoryEntry[]>([]);
   let problems = $state<string[]>([]);
@@ -198,6 +201,8 @@
 
   {#if pages > 1}{@render pager()}{/if}
 {/if}
+
+<RestorePoints onrestored={onchanged} />
 
 <style>
   .head {

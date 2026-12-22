@@ -297,6 +297,27 @@ The pattern is that the app never silently merges and never silently deletes.
 Where two documents genuinely disagree it stops and shows you, and where data
 lives in an account of yours it stays there until you remove it yourself.
 
+## Earlier copies
+
+The bottom of the History page lists the earlier copies of the ledger the
+source of truth kept, newest first, and puts one back. Putting one back is an
+import of that copy: cleaned the same way, previewed first (what it holds and
+how many records it replaces), and refused while edits are still queued,
+because those were made against the ledger it replaces.
+
+| Store | Earlier copies |
+|---|---|
+| This computer | Its last 20 saves, kept in `.versions/` beside the file, readable only by this user |
+| S3 | The object's versions, when the bucket has versioning on |
+| Google Drive | The file's revisions, which Drive keeps for about 30 days |
+| NAS / network share | None of its own; the share's own snapshots, if it has them |
+
+With encryption on, a copy that is not sealed is refused like any other plain
+copy, and a store on this computer removes the readable copies it kept as soon
+as it saves an encrypted ledger, so turning encryption on leaves nothing
+readable behind in `.versions/`. Copies S3 or Drive kept from before are, as
+below, the store's business.
+
 ## Encryption
 
 Off by default, and turned on in Settings with a passphrase. While on,

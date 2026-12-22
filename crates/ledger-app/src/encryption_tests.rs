@@ -336,3 +336,54 @@ async fn a_new_recovery_code_retires_the_old_one() {
     unlock(&spare, fresh).await.unwrap();
     assert!(types(&spare).await.contains(&"Vacation fund".to_string()));
 }
+
+#[tokio::test]
+async fn an_earlier_copy_can_be_put_back_and_none_is_left_readable_once_encrypted() {
+    let root = tempfile::tempdir().unwrap();
+    let ledger = shared(root.path());
+    let desk = machine(root.path(), "desk", &ledger);
+    apply_value(
+        &desk,
+        json!({"op": "set", "kind": "account", "id": "", "record": {"name": "Checking", "type": "checking", "total": 100}}),
+    )
+    .await
+    .unwrap();
+    add_type(&desk, "Vacation fund").await;
+    add_type(&desk, "Mistake").await;
+    assert!(types(&desk).await.contains(&"Mistake".to_string()));
+
+    // The copy saved just before the mistake is the newest earlier one.
+    let found = crate::restore::restore_points(&desk).await.unwrap();
+    let before = found
+        .points
+        .iter()
+        .find(|p| !p.current)
+        .expect("an earlier copy")
+        .id
+        .clone();
+    let preview = crate::restore::restore_preview(&desk, before.clone())
+        .await
+        .unwrap();
+    assert!(preview.replaces > 0);
+    crate::restore::restore_apply(&desk, before).await.unwrap();
+    let now = types(&desk).await;
+    assert!(now.contains(&"Vacation fund".to_string()));
+    assert!(!now.contains(&"Mistake".to_string()));
+
+    // Turning encryption on leaves no readable copy behind, and what is kept
+    // from then on is sealed and still restores.
+    enable(&desk, PASSPHRASE.into(), QUICK).await.unwrap();
+    let kept = ledger.parent().unwrap().join(".versions/ledger");
+    for entry in std::fs::read_dir(&kept).unwrap() {
+        assert!(
+            is_sealed(&bytes(&entry.unwrap().path())),
+            "a readable copy was left"
+        );
+    }
+    add_type(&desk, "After encryption").await;
+    let found = crate::restore::restore_points(&desk).await.unwrap();
+    let sealed_copy = found.points[0].id.clone();
+    crate::restore::restore_preview(&desk, sealed_copy)
+        .await
+        .unwrap();
+}
