@@ -137,7 +137,12 @@ impl Engine {
                         .await?;
                 }
                 Ok(None) => {}
-                Err(e) if i > 0 && e.is_transient() => skipped.push(format!("{}: {e}", store.id())),
+                // A mirror holding a plain copy while encryption is on is not
+                // sealed as it is, which would vouch for whatever it holds: it
+                // is overwritten from the primary at the next sync instead.
+                Err(e) if i > 0 && (e.is_transient() || matches!(e, StoreError::Unsealed)) => {
+                    skipped.push(format!("{}: {e}", store.id()))
+                }
                 Err(e) => return Err(EngineError::Store(e)),
             }
         }

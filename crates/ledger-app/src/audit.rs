@@ -113,15 +113,23 @@ pub async fn publish(
         return Ok(Publish::NotShared);
     };
     for _ in 0..PUBLISH_ATTEMPTS {
-        let (remote, expect) = match slot.load().await? {
-            Some(snapshot) => {
+        let (remote, expect) = match slot.load().await {
+            Ok(Some(snapshot)) => {
                 let remote = parse(&snapshot.body).unwrap_or_else(|| {
                     tracing::warn!("this machine's published history was unreadable; replacing it");
                     Vec::new()
                 });
                 (remote, Expect::Version(snapshot.version))
             }
-            None => (Vec::new(), Expect::Absent),
+            Ok(None) => (Vec::new(), Expect::Absent),
+            // Plain while encryption is on: from before this machine was
+            // unlocked, or not written by it. Either way it is not trusted,
+            // and this machine's own history replaces it.
+            Err(StoreError::Unsealed) => {
+                tracing::warn!("this machine's published history was not sealed; replacing it");
+                (Vec::new(), Expect::Force)
+            }
+            Err(e) => return Err(e),
         };
         let merged = trim(union([remote.as_slice(), local]), &now_iso());
         if ids(&merged) == ids(&remote) {

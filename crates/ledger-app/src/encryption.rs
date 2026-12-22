@@ -127,7 +127,12 @@ pub async fn enable(state: &AppState, passphrase: String, kdf: Kdf) -> Answer<En
     let key_id = key.id.clone();
     state.vault.set(true, Some(key));
 
-    let skipped = match reseal(state).await {
+    // Everything stored is still plain, and is read once here to be sealed.
+    // Only here: afterwards a plain copy in a store is refused.
+    let migrating = state.vault.migrating();
+    let resealed = reseal(state).await;
+    drop(migrating);
+    let skipped = match resealed {
         Ok(skipped) => skipped,
         Err(e) => {
             // Nothing is left half-on: back to plain, and say why.

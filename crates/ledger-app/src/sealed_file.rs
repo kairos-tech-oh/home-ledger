@@ -17,7 +17,7 @@ fn locked() -> io::Error {
 /// The file's plain contents, `None` when there is no file yet.
 pub async fn read(path: &Path, vault: &Vault) -> io::Result<Option<Vec<u8>>> {
     match tokio::fs::read(path).await {
-        Ok(bytes) => match vault.open(&bytes) {
+        Ok(bytes) => match vault.open_local(&bytes) {
             Ok(plain) => Ok(Some(plain)),
             Err(StoreError::Locked) => Err(locked()),
             Err(e) => Err(io::Error::other(e.to_string())),

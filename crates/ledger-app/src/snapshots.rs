@@ -154,12 +154,16 @@ pub async fn share(
 
 async fn publish(slot: &dyn Store, local: &[Point]) -> Result<(), StoreError> {
     for _ in 0..PUBLISH_ATTEMPTS {
-        let (remote, expect) = match slot.load().await? {
-            Some(found) => (
+        let (remote, expect) = match slot.load().await {
+            Ok(Some(found)) => (
                 parse(&found.body).unwrap_or_default(),
                 Expect::Version(found.version),
             ),
-            None => (Vec::new(), Expect::Absent),
+            Ok(None) => (Vec::new(), Expect::Absent),
+            // Plain while encryption is on: not trusted, and replaced by this
+            // machine's own points.
+            Err(StoreError::Unsealed) => (Vec::new(), Expect::Force),
+            Err(e) => return Err(e),
         };
         let merged = snapshots::merge([remote.as_slice(), local]);
         if merged == remote {

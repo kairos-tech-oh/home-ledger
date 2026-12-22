@@ -191,3 +191,85 @@ async fn a_second_enable_is_refused() {
     enable(&desk, PASSPHRASE.into(), QUICK).await.unwrap();
     assert!(enable(&desk, PASSPHRASE.into(), QUICK).await.is_err());
 }
+
+#[tokio::test]
+async fn a_plain_ledger_put_in_place_of_the_sealed_one_is_refused_not_believed() {
+    let root = tempfile::tempdir().unwrap();
+    let ledger = shared(root.path());
+    let desk = machine(root.path(), "desk", &ledger);
+    add_type(&desk, "Vacation fund").await;
+    enable(&desk, PASSPHRASE.into(), QUICK).await.unwrap();
+
+    // Someone who can write to the store but has no passphrase swaps in a
+    // plain ledger of their own.
+    let forged = ledger_domain::Ledger {
+        budget_types: vec!["Forged".into()],
+        ..ledger_domain::Ledger::default()
+    };
+    std::fs::write(&ledger, forged.to_bytes().unwrap()).unwrap();
+
+    let read = desk.live().await.engine.load().await;
+    assert!(
+        matches!(
+            read,
+            Err(ledger_store::EngineError::Store(
+                ledger_store::StoreError::Unsealed
+            ))
+        ),
+        "{read:?}"
+    );
+    // An edit does not adopt it either, so it is never sealed as genuine.
+    let _ = apply_value(
+        &desk,
+        json!({"op": "type-add", "list": "budget", "name": "Car repairs"}),
+    )
+    .await;
+    let _ = desk.live().await.engine.flush().await;
+    assert!(!is_sealed(&bytes(&ledger)), "the forgery was not sealed");
+    assert!(!holds(&ledger, "Car repairs"));
+}
+
+#[tokio::test]
+async fn a_machine_that_published_plain_history_before_is_unlocked_and_its_history_resealed() {
+    let root = tempfile::tempdir().unwrap();
+    let ledger = shared(root.path());
+    let desk = machine(root.path(), "desk", &ledger);
+    let laptop = machine(root.path(), "laptop", &ledger);
+    add_type(&desk, "Vacation fund").await;
+    add_type(&laptop, "Gifts").await;
+    let (primary, install) = laptop.primary_and_install().await;
+    crate::audit::share(
+        primary.clone(),
+        install.clone(),
+        laptop.places.data_dir.clone(),
+        laptop.vault.clone(),
+    )
+    .await;
+    let published = ledger
+        .parent()
+        .unwrap()
+        .join("history")
+        .join(format!("{install}.json"));
+    assert!(holds(&published, "Gifts"), "plain before");
+
+    enable(&desk, PASSPHRASE.into(), QUICK).await.unwrap();
+
+    // Plain local files from before do not stop the laptop being unlocked.
+    unlock(&laptop, PASSPHRASE.into()).await.unwrap();
+    assert!(types(&laptop).await.contains(&"Gifts".to_string()));
+
+    // Its plain published history is not trusted, and is replaced, sealed,
+    // from what the laptop itself holds.
+    let (primary, _) = laptop.primary_and_install().await;
+    crate::audit::share(
+        primary,
+        install,
+        laptop.places.data_dir.clone(),
+        laptop.vault.clone(),
+    )
+    .await;
+    assert!(is_sealed(&bytes(&published)));
+    let history = crate::views::history(&desk).await.unwrap();
+    let text = serde_json::to_string(&history).unwrap();
+    assert!(text.contains("Gifts"), "the laptop's history reads back");
+}
