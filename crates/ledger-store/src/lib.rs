@@ -9,6 +9,7 @@ pub mod gdrive;
 pub mod local;
 pub mod oauth;
 pub mod outbox;
+pub mod private;
 pub mod s3;
 pub mod sealed;
 pub mod sigv4;

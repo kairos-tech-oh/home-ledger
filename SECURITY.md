@@ -79,6 +79,11 @@ credentials, that they should not be able to. For example:
 - Secrets live in the OS keychain, or are read at request time from
   `~/.aws/credentials`, and never enter the stored configuration; a test holds
   that in place.
+- On Linux and macOS, the files the app keeps for itself (a ledger stored on
+  this computer, the outbox, local history, snapshots, bank connections and
+  `config.json`) are created readable by their owner alone, and its own
+  folders closed to other accounts, so an unencrypted ledger is not left open
+  to every user of the machine.
 - Only the primary store is ever written, and every write is conditional, so a
   stale copy cannot overwrite a newer one.
 - Every derived figure is computed in Rust; the interface only renders it.

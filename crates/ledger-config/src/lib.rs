@@ -92,10 +92,10 @@ impl Places {
     /// previous configuration rather than half of a new one.
     pub fn save_config(&self, config: &Config) -> Result<(), SetupError> {
         if let Some(dir) = self.config_file.parent() {
-            std::fs::create_dir_all(dir)?;
+            ledger_store::private::own_dir(dir)?;
         }
         let temp = self.config_file.with_extension("tmp");
-        std::fs::write(&temp, config.to_bytes()?)?;
+        ledger_store::private::write_sync(&temp, &config.to_bytes()?)?;
         std::fs::rename(&temp, &self.config_file)?;
         Ok(())
     }
@@ -222,7 +222,7 @@ pub fn build_engine(
         }
     }
 
-    std::fs::create_dir_all(&places.data_dir)?;
+    ledger_store::private::own_dir(&places.data_dir)?;
     let outbox = Outbox::sealed(places.outbox(), vault);
 
     Ok(Engine::new(
