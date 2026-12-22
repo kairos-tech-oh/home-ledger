@@ -13,6 +13,31 @@ charge and the rest as fallbacks.
 > on versioning if your store offers it. See [docs/STATUS.md](docs/STATUS.md)
 > for exactly what works and what does not.
 
+## What it looks like
+
+Every figure here belongs to an invented household.
+
+![The dashboard: net worth with its trend, cash flow, savings buckets, retirement and goals](docs/screenshots/dashboard-dark.png)
+
+<table>
+  <tr>
+    <td width="50%"><a href="docs/screenshots/budget-flow-dark.png"><img src="docs/screenshots/budget-flow-dark.png" alt="The budget as a flow from each income stream through budget types to every line"></a><br><b>Budget flow.</b> Where each month's income goes.</td>
+    <td width="50%"><a href="docs/screenshots/buckets-dark.png"><img src="docs/screenshots/buckets-dark.png" alt="Savings buckets with their targets, monthly funding and charges on open statements"></a><br><b>Buckets.</b> Savings set aside for each purpose, kept in real accounts.</td>
+  </tr>
+  <tr>
+    <td><a href="docs/screenshots/spending-dark.png"><img src="docs/screenshots/spending-dark.png" alt="Spending for a month: totals, a daily calendar, and who spent the most"></a><br><b>Spending.</b> What the card statements itemise, by day, person and item.</td>
+    <td><a href="docs/screenshots/planning-light.png"><img src="docs/screenshots/planning-light.png" alt="Every bucket projected a year ahead, with planned draws and progress to target"></a><br><b>Planning.</b> Every bucket carried forward, planned bills and all.</td>
+  </tr>
+  <tr>
+    <td><a href="docs/screenshots/holdings-dark.png"><img src="docs/screenshots/holdings-dark.png" alt="Holdings grouped by account with value, cost and gain"></a><br><b>Holdings.</b> Positions by account, priced from the market.</td>
+    <td><a href="docs/screenshots/retirement-dark.png"><img src="docs/screenshots/retirement-dark.png" alt="Retirement accounts with a projection to the target year at four growth rates"></a><br><b>Retirement.</b> Each plan, and where it could lead.</td>
+  </tr>
+</table>
+
+Light and dark, in several styles. The dashboard in light:
+
+<a href="docs/screenshots/dashboard-light.png"><img src="docs/screenshots/dashboard-light.png" alt="The dashboard in the light theme" width="50%"></a>
+
 ## Why it is built this way
 
 **Rust holds every number.** Validation, caps, the audit trail, and every
