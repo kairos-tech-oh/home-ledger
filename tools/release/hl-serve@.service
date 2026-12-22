@@ -15,6 +15,9 @@ EnvironmentFile=/etc/default/hl-serve
 ExecStart=/usr/bin/hl serve
 Restart=on-failure
 RestartSec=5
+# Exit 2 is a setting to fix, such as no login in HL_SERVE_ALLOW: retrying
+# cannot help.
+RestartPreventExitStatus=2
 NoNewPrivileges=yes
 PrivateTmp=yes
 

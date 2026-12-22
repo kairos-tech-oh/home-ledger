@@ -159,7 +159,16 @@ their install id. On a machine with the app, `hl` shares the app's install, so
 (`127.0.0.1:8787`), for [`tailscale serve`](https://tailscale.com/kb/1312/serve)
 to put on your tailnet over HTTPS. Nothing is reachable from outside the
 tailnet, and only the Tailscale logins given with `--allow` are answered:
-`tailscale serve` names the person asking, and anything else is refused.
+`tailscale serve` names the person asking, and anything else is refused. It
+does not start without at least one login, and a blank one is never answered.
+A request must also name this server as its host (`127.0.0.1:<port>`,
+`localhost:<port>`, a tailnet name under `.ts.net`, or a name given with
+`--host`), so a web page cannot reach it by pointing its own name at this
+machine.
+
+Any program running on the machine itself can still reach the port, and can
+name a login. Run `hl serve` only on a machine whose other users and services
+you trust with the ledger.
 
 - **`/`** is a page for the phone: buttons for the usual reads, a box for any
   command, and a switch that adds `--dry-run`.
@@ -173,9 +182,13 @@ tailnet, and only the Tailscale logins given with `--allow` are answered:
 
 Each command runs as its own `hl`, so it behaves exactly as in a terminal,
 and its edits are labelled `phone` in the history unless the command gives
-its own `--via`. Setting up and secrets stay at the machine's own terminal:
-`init`, `name`, `unlock`, `lock`, `alias`, `import`, `apply`, and `bank
-keys`, `connect` and `disconnect` are refused.
+its own `--via`. Only the reading and everyday editing commands are
+answered: `status`, `sync`, `summary`, `accounts`, `buckets`, `budget`,
+`income`, `goals`, `holdings`, `retirement`, `statements`, `draws`,
+`spending`, `plan`, `history`, `export`, `payday`, `trade`, `prices`,
+`snapshot`, and `bank` alone or with `link`, `fetch` or `balances`. A
+statement imports only `--from-bank`, never from a file on the machine.
+Setting up, secrets and anything else stay at the machine's own terminal.
 
 With the .deb, after `hl init` as your own user:
 
