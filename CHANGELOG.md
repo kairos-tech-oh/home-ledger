@@ -10,6 +10,11 @@ described here but have no tags of their own.
 
 ## [Unreleased]
 
+### Changed
+- **Holdings fold by account.** Click an account's heading on the Holdings page
+  to hide its holdings and keep just its total, or use Collapse all. Folded
+  accounts stay folded on this computer.
+
 ## [0.6.0] - 2026-12-22
 
 A hardening and patching release. Updating is recommended for everyone.

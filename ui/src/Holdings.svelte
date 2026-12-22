@@ -1,5 +1,6 @@
 <script lang="ts">
   import { keepLayout, layoutOf, type Layout } from "./layout";
+  import { SvelteSet } from "svelte/reactivity";
   import Modal from "./Modal.svelte";
   import HoldingDetail from "./HoldingDetail.svelte";
   import HoldingForm from "./HoldingForm.svelte";
@@ -123,6 +124,33 @@
   let view = $state<Layout>(layoutOf("holdings", "table"));
   let groupBy = $state<"none" | "account">("account");
 
+  // Accounts folded down to their heading and subtotal. Kept on this machine,
+  // by account name, so a long list stays tidy from one visit to the next.
+  const FOLDED_KEY = "home-ledger.holdings-folded";
+  const folded = new SvelteSet<string>(readFolded());
+
+  function readFolded(): string[] {
+    try {
+      const saved = JSON.parse(localStorage.getItem(FOLDED_KEY) ?? "[]");
+      return Array.isArray(saved) ? saved.filter((n) => typeof n === "string") : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function keepFolded() {
+    try {
+      localStorage.setItem(FOLDED_KEY, JSON.stringify([...folded]));
+    } catch {
+      // Storage refused: folding still works for this visit.
+    }
+  }
+
+  function fold(name: string) {
+    if (!folded.delete(name)) folded.add(name);
+    keepFolded();
+  }
+
   const totals = $derived.by(() => {
     const value = holdings.reduce((t, h) => t + Number(h.value), 0);
     const basis = holdings.reduce((t, h) => t + Number(h.costBasis ?? 0), 0);
@@ -149,6 +177,14 @@
       }))
       .sort((a, b) => Number(b.value) - Number(a.value));
   });
+
+  const allFolded = $derived(grouped.length > 0 && grouped.every((g) => folded.has(g.name)));
+
+  function foldAll() {
+    if (allFolded) for (const g of grouped) folded.delete(g.name);
+    else for (const g of grouped) folded.add(g.name);
+    keepFolded();
+  }
 
   /// A fund with no live price is worth what it cost, which is worth saying.
   function priceNote(h: HoldingView): string {
@@ -201,6 +237,11 @@
       </button>
       <button class:on={groupBy === "none"} onclick={() => (groupBy = "none")}>Flat</button>
     </div>
+    {#if groupBy === "account" && grouped.length > 1}
+      <button onclick={foldAll} title={allFolded ? "Show every account's holdings" : "Show only each account's total"}>
+        {allFolded ? "Expand all" : "Collapse all"}
+      </button>
+    {/if}
     <div class="toggle">
       <button class:on={view === "cards"} onclick={() => (view = keepLayout("holdings", "cards"))}>Cards</button>
       <button class:on={view === "table"} onclick={() => (view = keepLayout("holdings", "table"))}>Table</button>
@@ -304,16 +345,24 @@
 
 {#each grouped as group (group.name)}
   {#if group.name}
-    <div class="group-head">
+    <button
+      class="group-head fold"
+      onclick={() => fold(group.name)}
+      aria-expanded={!folded.has(group.name)}
+      title={folded.has(group.name) ? "Show these holdings" : "Hide these holdings"}
+    >
+      <span class="chevron">{folded.has(group.name) ? "▸" : "▾"}</span>
       <span class="pill blue">{group.name}</span>
       <span class="group-count">
         {group.items.length} holding{group.items.length === 1 ? "" : "s"}
       </span>
       <span class="group-total">{money(group.value)}</span>
-    </div>
+    </button>
   {/if}
 
-  {#if view === "cards"}
+  {#if group.name && folded.has(group.name)}
+    <!-- folded: the heading and its subtotal only -->
+  {:else if view === "cards"}
     <div class="cards">
       {#each group.items as holding (holding.id)}
         <article class="card">
