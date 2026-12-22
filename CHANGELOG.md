@@ -23,6 +23,9 @@ described here but have no tags of their own.
   divide a checking account as well as savings.
 - Budget types take their pill colors in the order they are listed, so two
   neighboring types never share a color.
+- **Trading looks like itself.** The Trading style now has larger, bolder type
+  in a modern sans, graphite surfaces and a gold accent, so it no longer reads
+  as a variation on Terminal. Terminal is unchanged.
 
 ### Fixed
 - **The last row of a CSV import can be unchecked.** The list leaves room

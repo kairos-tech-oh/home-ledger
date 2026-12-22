@@ -1,79 +1,83 @@
-/* Trading: a dense, technical theme in the manner of charting platforms. Every rule is
+/* Trading: a bold, technical theme in the manner of charting platforms. Every rule is
    scoped to data-theme="trading"; dark is its natural mode, with a light one beside it. */
 
 :root[data-theme="trading"] {
-  --ground: 19, 23, 34;
-  --ink: 209, 212, 220;
-  --text: #d1d4dc;
-  --dim: #787b86;
-  --faint: #5d606b;
-  --hairline: #2a2e39;
-  --raised: #1e222d;
-  --raised-strong: #2a2e39;
-  --control: #1e222d;
-  --menu: #1e222d;
+  --ground: 27, 31, 36;
+  --ink: 240, 242, 245;
+  --text: #f0f2f5;
+  --dim: #a3abb6;
+  --faint: #838c98;
+  --hairline: #424a55;
+  --raised: #2a3038;
+  --raised-strong: #39414b;
+  --control: #2a3038;
+  --menu: #2f363f;
 
-  --accent: #2962ff;
-  --positive: #089981;
-  --negative: #f23645;
-  --warn: #ff9800;
+  --accent: #f0b90b;
+  --positive: #2ebd85;
+  --negative: #ff6b7a;
+  --warn: #ff8a4c;
 
-  --pill-blue: #5b8cff;
-  --pill-violet: #9c6bff;
-  --pill-green: #22ab94;
-  --pill-amber: #ffa726;
-  --pill-red: #f7525f;
+  --pill-blue: #7fb0ff;
+  --pill-violet: #b99aff;
+  --pill-green: #2ebd85;
+  --pill-amber: #f0b90b;
+  --pill-red: #ff6b7a;
 
-  --surface: #1e222d;
-  --hover: #2a2e39;
-  --tint-accent: rgba(41, 98, 255, 0.18);
-  --on-accent: #ffffff;
-  --accent-strong: #1e53e5;
+  --surface: #2a3038;
+  --hover: #39414b;
+  --tint-accent: rgba(240, 185, 11, 0.16);
+  --on-accent: #1b1f24;
+  --accent-strong: #ffd04a;
   --backdrop: rgba(0, 0, 0, 0.55);
   --shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
-  --warn-tint: rgba(255, 152, 0, 0.1);
-  --warn-edge: rgba(255, 152, 0, 0.4);
-  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23787b86' stroke-width='1.5'/%3E%3C/svg%3E");
+  --warn-tint: rgba(255, 138, 76, 0.12);
+  --warn-edge: rgba(255, 138, 76, 0.45);
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23a3abb6' stroke-width='1.5'/%3E%3C/svg%3E");
 
   color-scheme: dark;
-  font-family: -apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, Ubuntu,
-    "Segoe UI", sans-serif;
-  font-size: 13px;
-  line-height: 1.45;
+  font-family: Inter, "Adwaita Sans", "Segoe UI Variable Text", "Segoe UI", system-ui,
+    -apple-system, Roboto, sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
   font-variant-numeric: tabular-nums;
 }
 
 /* Light: white panels on a pale ground, the same accents a shade deeper. */
 :root[data-theme="trading"][data-mode="light"] {
-  --ground: 240, 243, 250;
-  --ink: 19, 23, 34;
-  --text: #131722;
-  --dim: #6a6d78;
-  --faint: #9598a1;
-  --hairline: #e0e3eb;
+  --ground: 233, 235, 238;
+  --ink: 27, 31, 36;
+  --text: #1b1f24;
+  --dim: #565e69;
+  --faint: #6b737e;
+  --hairline: #d0d4da;
   --raised: #ffffff;
-  --raised-strong: #f0f3fa;
+  --raised-strong: #eceef1;
   --control: #ffffff;
   --menu: #ffffff;
 
-  --positive: #08857a;
-  --negative: #e5303e;
-  --warn: #e68a00;
+  --accent: #855c00;
+  --accent-strong: #6b4a00;
+  --on-accent: #ffffff;
 
-  --pill-blue: #2962ff;
+  --positive: #08775a;
+  --negative: #c9283a;
+  --warn: #b34700;
+
+  --pill-blue: #2458c5;
   --pill-violet: #7b3fe4;
-  --pill-green: #08857a;
-  --pill-amber: #d68000;
-  --pill-red: #e5303e;
+  --pill-green: #08775a;
+  --pill-amber: #855c00;
+  --pill-red: #c9283a;
 
   --surface: #ffffff;
-  --hover: #f0f3fa;
-  --tint-accent: rgba(41, 98, 255, 0.1);
+  --hover: #f1f2f4;
+  --tint-accent: rgba(240, 185, 11, 0.18);
   --backdrop: rgba(19, 23, 34, 0.35);
   --shadow: 0 2px 12px rgba(19, 23, 34, 0.15);
-  --warn-tint: #fff3e0;
-  --warn-edge: #ffcc80;
-  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%236a6d78' stroke-width='1.5'/%3E%3C/svg%3E");
+  --warn-tint: #ffede2;
+  --warn-edge: #f0a77e;
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23565e69' stroke-width='1.5'/%3E%3C/svg%3E");
 
   color-scheme: light;
 }
@@ -95,8 +99,8 @@
 }
 
 :root[data-theme="trading"] .app-bar h1 {
-  font-size: 1.1rem;
-  font-weight: 600;
+  font-size: 1.3rem;
+  font-weight: 700;
 }
 
 :root[data-theme="trading"] .nav-row {
@@ -252,8 +256,8 @@
 
 :root[data-theme="trading"] .section-head h2,
 :root[data-theme="trading"] h2 {
-  font-size: 1rem;
-  font-weight: 600;
+  font-size: 1.15rem;
+  font-weight: 700;
 }
 
 :root[data-theme="trading"] .tile,
@@ -281,8 +285,8 @@
 }
 
 :root[data-theme="trading"] .tile-figure {
-  font-size: 1.55rem;
-  font-weight: 600;
+  font-size: 2rem;
+  font-weight: 700;
 }
 
 :root[data-theme="trading"] .tile-note,
@@ -300,8 +304,8 @@
 }
 
 :root[data-theme="trading"] .card-figure {
-  font-size: 1.3rem;
-  font-weight: 600;
+  font-size: 1.55rem;
+  font-weight: 700;
 }
 
 :root[data-theme="trading"] .widget {
@@ -315,8 +319,8 @@
 }
 
 :root[data-theme="trading"] .widget .display {
-  font-size: 1.75rem;
-  font-weight: 600;
+  font-size: 2.2rem;
+  font-weight: 700;
 }
 
 /* Dense rows on rules, as a watchlist is. */
