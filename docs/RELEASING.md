@@ -52,6 +52,13 @@ repository, and are in the repository's Actions secrets as
 `TAURI_SIGNING_PRIVATE_KEY` (the contents of the key file) and
 `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
 
+The workflow hands these, and the Azure signing secrets, only to the steps
+that sign: the Tauri build steps, and `ci-config.mjs`, which is told only
+whether the key is set. Package installs, the signing tool's install and every
+third-party action run without them, and each action is pinned to a commit
+rather than a movable tag. Keep it that way when editing `build.yml`: a step
+that can read the update key can sign an update every installed copy accepts.
+
 **If the private key is lost, installed copies can never be updated
 automatically again**: a new key means a new public key, which only a manually
 installed build carries. Keep it in a password manager as well as in the
