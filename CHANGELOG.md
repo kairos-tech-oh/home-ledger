@@ -10,6 +10,8 @@ described here but have no tags of their own.
 
 ## [Unreleased]
 
+## [0.5.7] - 2026-12-21
+
 ### Added
 - **Budget as a flow.** A new Flow view on the Budget page draws the month as
   a flow diagram: each income stream runs into one total, which splits into
