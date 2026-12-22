@@ -21,16 +21,33 @@ A draft is invisible to installed copies. They read
 which only resolves once the release is **published**. Publishing the draft
 Actions made — not a new release made by hand from the tag — is what ships it.
 
+## Branches
+
+- **`develop`** is the default branch. Every change, and every Dependabot
+  update, arrives through a pull request into it, and those run the quick
+  checks only (`check`: formatting, lints, every test).
+- **`main`** holds only what has been released. The one way in is a **release
+  pull request from `develop`**, which runs everything above and also builds
+  the installers, unsigned, so a packaging problem shows before the tag. Slow
+  checks that only a release needs, such as driving the app's screens, run
+  here too.
+- **A hotfix** branches from `main`, comes back to `main` in its own release
+  pull request, and `main` is then merged into `develop`.
+
 ## Cutting one
 
-1. Set the version in all four places, which must agree:
-   `Cargo.toml` (`workspace.package.version`), `src-tauri/tauri.conf.json`,
-   `package.json` and `ui/package.json` (and their lockfiles).
-2. In `CHANGELOG.md`, rename `## [Unreleased]` to `## [X.Y.Z] - YYYY-MM-DD`
-   and start a new empty `Unreleased` above it. That section becomes the notes
-   the app shows under "What's new".
-3. Merge to `main`, tag the merge commit `vX.Y.Z`, push the tag.
-4. When the workflow is green, open the draft release, read it, publish it.
+1. In a pull request into `develop`, set the version in all four places,
+   which must agree: `Cargo.toml` (`workspace.package.version`),
+   `src-tauri/tauri.conf.json`, `package.json` and `ui/package.json` (and
+   their lockfiles). In the same pull request, rename `## [Unreleased]` in
+   `CHANGELOG.md` to `## [X.Y.Z] - YYYY-MM-DD` and start a new empty
+   `Unreleased` above it. That section becomes the notes the app shows under
+   "What's new".
+2. Open the release pull request from `develop` into `main`, titled
+   `Release X.Y.Z`, and wait for every check, the installer builds included.
+3. Merge it, tag the merge commit on `main` `vX.Y.Z`, push the tag.
+4. When the workflow is green, open the draft release, read it, replace the
+   generated notes with the changelog section, and publish it.
 
 Each copy checks on launch and offers the update; Settings → About checks on
 demand. On Windows the installer runs passively and the app restarts itself.
