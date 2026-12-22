@@ -140,6 +140,24 @@ pub struct BudgetView {
     /// Each earner's share, in proportion to what they bring in. These always
     /// add back up to the line's amount.
     pub split: Vec<SplitView>,
+    pub planned: Vec<PlannedDrawView>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlannedDrawView {
+    pub id: String,
+    pub name: String,
+    pub amount: String,
+    pub recurring: bool,
+    pub draw_date: String,
+    pub interval: String,
+    pub end_date: String,
+    pub account_id: String,
+    pub account_name: String,
+    pub notes: String,
+    pub monthly: String,
+    pub schedule: String,
 }
 
 #[derive(Serialize)]
@@ -615,6 +633,24 @@ fn budget_of(doc: &Ledger) -> Vec<BudgetView> {
                 .map(|share| SplitView {
                     owner: share.owner,
                     amount: amount(share.amount),
+                })
+                .collect(),
+            planned: item
+                .expenses
+                .iter()
+                .map(|e| PlannedDrawView {
+                    id: e.id.clone(),
+                    name: e.name.clone(),
+                    amount: amount(e.amount),
+                    recurring: e.recurring,
+                    draw_date: e.draw_date.clone(),
+                    interval: e.interval.clone(),
+                    end_date: e.end_date.clone(),
+                    account_id: e.account_id.clone(),
+                    account_name: name_of_account(doc, &e.account_id),
+                    notes: e.notes.clone(),
+                    monthly: amount(ledger_math::expense_monthly(e)),
+                    schedule: ledger_math::planning::schedule_label(e),
                 })
                 .collect(),
         })

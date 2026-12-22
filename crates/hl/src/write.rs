@@ -5,7 +5,7 @@
 use crate::out::{Failure, Outcome};
 use crate::read::statement;
 use crate::session::{Session, find};
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 /// An amount as typed: `1234.56`, `$1,234.56`, `-12`. Only plain decimals:
 /// `1e3` or `NaN` would be read by the ledger as nothing at all.
@@ -347,6 +347,102 @@ pub async fn apply(s: &Session, source: &str) -> Outcome {
         }
         op => s.edit(op).await,
     }
+}
+
+pub struct DrawFields<'a> {
+    pub name: Option<&'a str>,
+    pub amount: Option<&'a str>,
+    pub due: Option<&'a str>,
+    pub every: Option<&'a str>,
+    pub once: bool,
+    pub until: Option<&'a str>,
+    pub from: Option<&'a str>,
+    pub note: Option<&'a str>,
+}
+
+fn day(text: &str) -> Result<String, Failure> {
+    chrono::NaiveDate::parse_from_str(text, "%Y-%m-%d")
+        .map(|d| d.format("%Y-%m-%d").to_string())
+        .map_err(|_| Failure::Usage(format!("\"{text}\" is not a date like 2027-01-15")))
+}
+
+fn draw_record(
+    v: &ledger_app::views::LedgerView,
+    f: &DrawFields<'_>,
+) -> Result<Map<String, Value>, Failure> {
+    let mut r = Map::new();
+    if let Some(name) = f.name {
+        r.insert("name".into(), json!(name));
+    }
+    if let Some(value) = f.amount {
+        r.insert("amount".into(), json!(amount(value)?));
+    }
+    if let Some(due) = f.due {
+        r.insert("drawDate".into(), json!(day(due)?));
+    }
+    if f.once {
+        r.insert("recurring".into(), json!(false));
+    } else if let Some(every) = f.every {
+        r.insert("recurring".into(), json!(true));
+        r.insert("interval".into(), json!(every));
+    }
+    if let Some(until) = f.until {
+        let end = if until.eq_ignore_ascii_case("none") {
+            String::new()
+        } else {
+            day(until)?
+        };
+        r.insert("endDate".into(), json!(end));
+    }
+    if let Some(from) = f.from {
+        let id = if from.eq_ignore_ascii_case("none") {
+            String::new()
+        } else {
+            find(&v.accounts, from, "account", |a| &a.id, |a| &a.name)?
+                .id
+                .clone()
+        };
+        r.insert("accountId".into(), json!(id));
+    }
+    if let Some(note) = f.note {
+        r.insert("notes".into(), json!(note));
+    }
+    Ok(r)
+}
+
+pub async fn draw_add(s: &Session, line: &str, f: DrawFields<'_>) -> Outcome {
+    let v = s.view().await?;
+    let l = find(&v.budget, line, "budget line", |b| &b.id, |b| &b.name)?;
+    let mut record = draw_record(&v, &f)?;
+    if !f.once && f.every.is_none() {
+        record.insert("recurring".into(), json!(true));
+        record.insert("interval".into(), json!("monthly"));
+    }
+    if f.from.is_none() {
+        record.insert("accountId".into(), json!(l.account_id));
+    }
+    s.edit(json!({ "op": "draw-set", "budgetId": l.id, "id": "", "record": record }))
+        .await
+}
+
+pub async fn draw_set(s: &Session, line: &str, draw: &str, f: DrawFields<'_>) -> Outcome {
+    let v = s.view().await?;
+    let l = find(&v.budget, line, "budget line", |b| &b.id, |b| &b.name)?;
+    let d = find(&l.planned, draw, "planned draw", |d| &d.id, |d| &d.name)?;
+    let record = draw_record(&v, &f)?;
+    if record.is_empty() {
+        return Err(Failure::Usage("nothing to change".into()));
+    }
+    s.edit(json!({ "op": "draw-set", "budgetId": l.id, "id": d.id, "record": record }))
+        .await
+}
+
+pub async fn draw_delete(s: &Session, line: &str, draw: &str) -> Outcome {
+    let v = s.view().await?;
+    let l = find(&v.budget, line, "budget line", |b| &b.id, |b| &b.name)?;
+    let d = find(&l.planned, draw, "planned draw", |d| &d.id, |d| &d.name)?;
+    s.edit(json!({ "op": "draw-delete", "budgetId": l.id, "id": d.id }))
+        .await
 }
 
 #[cfg(test)]

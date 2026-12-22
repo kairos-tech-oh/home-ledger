@@ -86,6 +86,22 @@ export interface BudgetView {
   draws: number;
   drawsMonthly: string;
   split: SplitView[];
+  planned: PlannedDrawView[];
+}
+
+export interface PlannedDrawView {
+  id: string;
+  name: string;
+  amount: string;
+  recurring: boolean;
+  drawDate: string;
+  interval: string;
+  endDate: string;
+  accountId: string;
+  accountName: string;
+  notes: string;
+  monthly: string;
+  schedule: string;
 }
 
 export interface HoldingView {
@@ -684,7 +700,9 @@ export type Op =
   | { op: "theme-delete"; id: string }
   | { op: "style-set"; style: PackStyle }
   | { op: "style-delete"; id: string }
-  | { op: "review-delete"; id: string };
+  | { op: "review-delete"; id: string }
+  | { op: "draw-set"; budgetId: string; id: string; record: Record<string, unknown> }
+  | { op: "draw-delete"; budgetId: string; id: string };
 
 /** Token name to hex colour, for one mode. A token left out keeps the style's own. */
 export type Palette = Record<string, string>;
@@ -1048,6 +1066,15 @@ export const frequencies = [
   { value: "monthly", label: "Monthly" },
   { value: "quarterly", label: "Quarterly" },
   { value: "annual", label: "Annually" },
+] as const;
+
+export const drawIntervals = [
+  { value: "weekly", label: "Weekly" },
+  { value: "biweekly", label: "Every 2 weeks" },
+  { value: "monthly", label: "Monthly" },
+  { value: "quarterly", label: "Quarterly" },
+  { value: "every6months", label: "Every 6 months" },
+  { value: "yearly", label: "Yearly" },
 ] as const;
 
 export const assetClasses = [

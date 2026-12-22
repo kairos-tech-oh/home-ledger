@@ -4,6 +4,7 @@
   import { SvelteSet } from "svelte/reactivity";
   import TypesPanel from "./TypesPanel.svelte";
   import TemplatesPanel from "./TemplatesPanel.svelte";
+  import PlannedDraws from "./PlannedDraws.svelte";
   import {
     ledger,
     money,
@@ -45,6 +46,8 @@
   let view = $state<Layout>(layoutOf("budget", "table"));
   let managingTypes = $state(false);
   let managingTemplates = $state(false);
+  let drawsFor = $state<string | null>(null);
+  const drawsLine = $derived(budget.find((b) => b.id === drawsFor) ?? null);
 
   let name = $state("");
   let kind = $state("");
@@ -327,6 +330,12 @@
   </Modal>
 {/if}
 
+{#if drawsLine}
+  <Modal onclose={() => (drawsFor = null)}>
+    <PlannedDraws line={drawsLine} {accounts} {onchanged} />
+  </Modal>
+{/if}
+
 {#if confirmDelete}
   <Modal onclose={close}>
   {#if error}<p class="error">{error}</p>{/if}
@@ -384,7 +393,11 @@
             {item.split.map((s) => `${s.owner} ${money(s.amount)}`).join(" · ")}
           </div>
           <div class="card-actions">
-            <button class="bare" onclick={() => edit(item)} disabled={busy}>Edit</button>
+            <button class="bare" onclick={() => (drawsFor = item.id)} disabled={busy}
+            title="Bills, premiums and subscriptions this line pays for"
+            >Draws{item.draws > 0 ? ` (${item.draws})` : ""}</button
+          >
+          <button class="bare" onclick={() => edit(item)} disabled={busy}>Edit</button>
             <button
               class="bare danger"
               onclick={() => (confirmDelete = item)}
@@ -416,6 +429,10 @@
           {#if item.bucketName}<span class="muted bucket">{item.bucketName}</span>{/if}
         </span>
         <div class="row-actions">
+          <button class="bare" onclick={() => (drawsFor = item.id)} disabled={busy}
+            title="Bills, premiums and subscriptions this line pays for"
+            >Draws{item.draws > 0 ? ` (${item.draws})` : ""}</button
+          >
           <button class="bare" onclick={() => edit(item)} disabled={busy}>Edit</button>
           <button
             class="bare danger"

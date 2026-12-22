@@ -11,6 +11,7 @@ pub mod audit;
 pub mod bank_csv;
 pub mod clean;
 mod dashboard;
+mod draws;
 mod holdings;
 pub mod import;
 mod layout;
@@ -269,6 +270,16 @@ pub enum Op {
     ReviewDelete {
         id: String,
     },
+    DrawSet {
+        budget_id: String,
+        #[serde(default)]
+        id: String,
+        record: Value,
+    },
+    DrawDelete {
+        budget_id: String,
+        id: String,
+    },
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -375,6 +386,12 @@ impl Writer {
             Op::StyleDelete { id } => self.style_delete(ledger, id)?,
             Op::ReviewAdd { review } => self.review_add(ledger, review)?,
             Op::ReviewDelete { id } => self.review_delete(ledger, id)?,
+            Op::DrawSet {
+                budget_id,
+                id,
+                record,
+            } => self.draw_set(ledger, budget_id, id, record)?,
+            Op::DrawDelete { budget_id, id } => self.draw_delete(ledger, budget_id, id)?,
         };
         // A line kept as a share of income follows the income, whichever
         // edit moved it, and the history says so.

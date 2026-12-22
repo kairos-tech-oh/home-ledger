@@ -179,33 +179,39 @@ pub fn budget(mut record: BudgetItem, keep: &str) -> Result<BudgetItem, WriteErr
     record.notes = plain(&record.notes, NOTES_MAX);
 
     record.expenses.truncate(caps::EXPENSES);
-    record
-        .expenses
-        .retain(|e| !plain(&e.name, NAME_MAX).is_empty());
-    for expense in record.expenses.iter_mut() {
-        expense.id = keep_or_new(&expense.id);
-        expense.name = plain(&expense.name, NAME_MAX);
-        expense.amount = cents(expense.amount).abs();
-        expense.account_id = valid_id(&expense.account_id);
-        expense.notes = plain(&expense.notes, LINE_NOTES_MAX);
-        expense.draw_date = iso_date(&expense.draw_date);
-        if expense.recurring {
-            expense.interval = one_of(&expense.interval, INTERVALS, "monthly");
-            expense.end_date = iso_date(&expense.end_date);
-            // An end before the first occurrence describes a schedule with no
-            // occurrences at all, so it is dropped rather than stored.
-            if !expense.end_date.is_empty()
-                && !expense.draw_date.is_empty()
-                && expense.end_date <= expense.draw_date
-            {
-                expense.end_date = String::new();
-            }
-        } else {
-            expense.interval = String::new();
+    record.expenses = std::mem::take(&mut record.expenses)
+        .into_iter()
+        .filter_map(expense)
+        .collect();
+    Ok(record)
+}
+
+pub fn expense(mut expense: PlannedExpense) -> Option<PlannedExpense> {
+    expense.name = plain(&expense.name, NAME_MAX);
+    if expense.name.is_empty() {
+        return None;
+    }
+    expense.id = keep_or_new(&expense.id);
+    expense.amount = cents(expense.amount).abs();
+    expense.account_id = valid_id(&expense.account_id);
+    expense.notes = plain(&expense.notes, LINE_NOTES_MAX);
+    expense.draw_date = iso_date(&expense.draw_date);
+    if expense.recurring {
+        expense.interval = one_of(&expense.interval, INTERVALS, "monthly");
+        expense.end_date = iso_date(&expense.end_date);
+        // An end before the first occurrence describes a schedule with no
+        // occurrences at all, so it is dropped rather than stored.
+        if !expense.end_date.is_empty()
+            && !expense.draw_date.is_empty()
+            && expense.end_date <= expense.draw_date
+        {
             expense.end_date = String::new();
         }
+    } else {
+        expense.interval = String::new();
+        expense.end_date = String::new();
     }
-    Ok(record)
+    Some(expense)
 }
 
 pub fn bucket(mut record: Bucket, keep: &str) -> Result<Bucket, WriteError> {
