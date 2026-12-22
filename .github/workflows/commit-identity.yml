@@ -1,0 +1,41 @@
+name: commit identity
+
+# Checks that no new commit is authored or committed under an identity the
+# maintainers have retired for this repository, such as a personal address
+# used by mistake in place of the project's own. The addresses are kept in the
+# repository variable BLOCKED_COMMIT_EMAILS (comma separated), never in a file
+# here. Contributors' own identities are not on the list, so a pull request
+# from a contributor merges with their name on it as usual.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  identity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check commit identities
+        env:
+          BLOCKED_COMMIT_EMAILS: ${{ vars.BLOCKED_COMMIT_EMAILS }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_AFTER: ${{ github.sha }}
+        run: |
+          if [ -n "$PR_BASE" ]; then
+            range="$PR_BASE..$PR_HEAD"
+          elif [ -n "$PUSH_BEFORE" ] && [ "$PUSH_BEFORE" != "0000000000000000000000000000000000000000" ]; then
+            range="$PUSH_BEFORE..$PUSH_AFTER"
+          else
+            range="$PUSH_AFTER~1..$PUSH_AFTER"
+          fi
+          tools/ci/commit-identity.sh "$range"
