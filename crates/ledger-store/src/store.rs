@@ -125,6 +125,13 @@ pub enum StoreError {
     /// The data is encrypted and this machine has not been unlocked.
     #[error("the ledger is encrypted; enter the passphrase to unlock it")]
     Locked,
+    /// Encryption is on, and this copy is not encrypted. Something other
+    /// than this app wrote it, so it is refused rather than trusted.
+    #[error(
+        "this copy is not encrypted, but encryption is on, so it was not trusted: \
+         something other than Home Ledger may have replaced it"
+    )]
+    Unsealed,
     #[error(transparent)]
     Io(#[from] std::io::Error),
 }

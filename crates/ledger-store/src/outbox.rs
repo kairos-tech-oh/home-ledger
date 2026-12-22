@@ -103,7 +103,7 @@ impl Outbox {
     pub async fn read(&self) -> Result<Vec<PendingOp>, OutboxError> {
         match tokio::fs::read(&self.path).await {
             Ok(bytes) => {
-                let plain = self.vault.open(&bytes).map_err(sealing)?;
+                let plain = self.vault.open_local(&bytes).map_err(sealing)?;
                 serde_json::from_slice(&plain).map_err(|e| OutboxError::Corrupt(e.to_string()))
             }
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),

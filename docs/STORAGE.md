@@ -309,8 +309,24 @@ is the sealed bytes' own, so compare-and-swap is unchanged.
 **The format.** `HLSEAL1
 `, a length, a JSON header, then the ciphertext:
 XChaCha20-Poly1305 under a random 256-bit data key, with the magic, length
-and header as associated data. Altering any byte fails to open. Anything not
-starting with the magic is a plain file from before, and reads as it is.
+and header as associated data. Altering any byte fails to open.
+
+**Plain copies.** With encryption off, anything not starting with the magic
+reads as it is. With it on, a plain copy in a store is refused, not read:
+anyone able to write to the store could otherwise replace the sealed ledger
+with one of their own, which would be believed and then sealed as genuine by
+the next edit. The exceptions are narrow. Turning encryption on reads every
+copy plain once, to seal it. A machine's own local files (outbox, history,
+snapshots, bank connections) still read plain, because a machine unlocked
+after encryption was turned on elsewhere holds them from before, and only its
+own user can write them. A mirror holding a plain copy is skipped and
+overwritten from the primary at the next sync, and a machine's own published
+history or snapshots, found plain, are replaced from what it holds locally.
+Another machine's plain history is skipped, with a note, until that machine
+is unlocked.
+
+The cost in a header is bounded (at most 256 MiB, 16 passes, 8 lanes, and a
+16-byte salt), because the header can come from a crafted file.
 
 **The keys.** The header carries the data key wrapped twice: under a key
 stretched from the passphrase, and under one stretched from a 160-bit

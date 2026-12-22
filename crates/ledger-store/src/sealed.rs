@@ -17,9 +17,15 @@
 //! same data: nothing but the passphrase or the code is needed. Each machine
 //! keeps the unwrapped data key in its OS keychain so it is not asked again.
 //!
-//! A file that does not start with the magic is plain JSON from before
-//! encryption was turned on, and reads as it is. Once on, nothing is written
-//! plain again.
+//! A file that does not start with the magic is plain JSON. With encryption
+//! off it reads as it is. With it on, a plain copy in a store is refused
+//! ([`StoreError::Unsealed`]): anyone able to write to the store could
+//! otherwise replace the sealed ledger with one of their own, which would be
+//! believed and then sealed as genuine by the next edit. Plain data is read
+//! only while encryption is being turned on ([`Vault::migrating`]), and from
+//! this machine's own files ([`Vault::open_local`]), which predate the key
+//! and which nobody but this machine's user can write. Once on, nothing is
+//! written plain again.
 
 use crate::store::{
     Capabilities, Expect, Health, Shelf, Snapshot, Store, StoreError, StoreId, StoreKind, Version,
@@ -46,6 +52,27 @@ pub struct Kdf {
 }
 
 impl Kdf {
+    /// Limits on the cost a file may ask for. The figures come from the file's
+    /// own header, so without these a crafted file could ask for terabytes of
+    /// memory or years of hashing. Generous: four times the memory and five
+    /// times the passes of [`Kdf::STANDARD`], so the figure can still be raised.
+    const MAX_MEMORY_KIB: u32 = 256 * 1024;
+    const MAX_PASSES: u32 = 16;
+    const MAX_LANES: u32 = 8;
+
+    /// Argon2 parameters for this cost, or None when it is out of bounds.
+    fn params(self) -> Option<argon2::Params> {
+        if self.lanes == 0
+            || self.lanes > Self::MAX_LANES
+            || self.passes == 0
+            || self.passes > Self::MAX_PASSES
+            || self.memory_kib > Self::MAX_MEMORY_KIB
+        {
+            return None;
+        }
+        argon2::Params::new(self.memory_kib, self.passes, self.lanes, Some(32)).ok()
+    }
+
     /// About half a second on a laptop: slow enough that guessing passphrases
     /// costs real time, quick enough that unlocking does not.
     pub const STANDARD: Kdf = Kdf {
@@ -132,21 +159,26 @@ fn random<const N: usize>() -> [u8; N] {
     out
 }
 
-fn stretch(secret: &[u8], salt: &[u8], kdf: Kdf) -> Zeroizing<[u8; 32]> {
-    let params = argon2::Params::new(kdf.memory_kib, kdf.passes, kdf.lanes, Some(32))
-        .expect("argon2 parameters are fixed and valid");
-    let argon = argon2::Argon2::new(argon2::Algorithm::Argon2id, argon2::Version::V0x13, params);
+/// The secret stretched into a key, or None when the cost or the salt is
+/// not one this app would have written: both can come from a file's header.
+fn stretch(secret: &[u8], salt: &[u8], kdf: Kdf) -> Option<Zeroizing<[u8; 32]>> {
+    if salt.len() != 16 {
+        return None;
+    }
+    let argon = argon2::Argon2::new(
+        argon2::Algorithm::Argon2id,
+        argon2::Version::V0x13,
+        kdf.params()?,
+    );
     let mut out = Zeroizing::new([0u8; 32]);
-    argon
-        .hash_password_into(secret, salt, out.as_mut())
-        .expect("argon2 accepts a 16-byte salt and 32-byte output");
-    out
+    argon.hash_password_into(secret, salt, out.as_mut()).ok()?;
+    Some(out)
 }
 
 fn wrap(data_key: &[u8; 32], secret: &[u8], kdf: Kdf) -> Wrapped {
     let salt: [u8; 16] = random();
     let nonce: [u8; 24] = random();
-    let kek = stretch(secret, &salt, kdf);
+    let kek = stretch(secret, &salt, kdf).expect("a cost this app chose and a 16-byte salt");
     let cipher = XChaCha20Poly1305::new(kek.as_ref().into());
     let key = cipher
         .encrypt(
@@ -165,7 +197,7 @@ fn wrap(data_key: &[u8; 32], secret: &[u8], kdf: Kdf) -> Wrapped {
 }
 
 fn unwrap(w: &Wrapped, secret: &[u8], kdf: Kdf) -> Option<Zeroizing<[u8; 32]>> {
-    let kek = stretch(secret, &unhex(&w.salt)?, kdf);
+    let kek = stretch(secret, &unhex(&w.salt)?, kdf)?;
     let cipher = XChaCha20Poly1305::new(kek.as_ref().into());
     let nonce = unhex(&w.nonce)?;
     if nonce.len() != 24 {
@@ -383,6 +415,18 @@ struct State {
     /// The envelope of the last sealed file met without a key, so the
     /// passphrase prompt has something to unlock.
     waiting: Option<Envelope>,
+    /// Encryption is being turned on, and what is stored is still plain.
+    migrating: bool,
+}
+
+/// While held, plain data is read even though encryption is on. See
+/// [`Vault::migrating`].
+pub struct Migrating<'a>(&'a Vault);
+
+impl Drop for Migrating<'_> {
+    fn drop(&mut self) {
+        self.0.state.write().unwrap().migrating = false;
+    }
 }
 
 impl Vault {
@@ -432,12 +476,42 @@ impl Vault {
         }
     }
 
-    /// Plain data as it is; sealed data opened with the key, or refused and
-    /// remembered for unlocking when there is none.
+    /// Lets plain data be read while encryption is on, until the guard is
+    /// dropped. Only for turning encryption on, when every copy is still
+    /// plain and is read once to be sealed.
+    pub fn migrating(&self) -> Migrating<'_> {
+        self.state.write().unwrap().migrating = true;
+        Migrating(self)
+    }
+
+    /// Sealed data opened with the key, or refused and remembered for
+    /// unlocking when there is none. Plain data as it is while encryption is
+    /// off; refused while it is on, because plain data cannot prove who wrote
+    /// it.
     pub fn open(&self, data: &[u8]) -> Result<Vec<u8>, StoreError> {
+        if !is_sealed(data) {
+            let s = self.state.read().unwrap();
+            if s.required && !s.migrating {
+                return Err(StoreError::Unsealed);
+            }
+            return Ok(data.to_vec());
+        }
+        self.open_sealed(data)
+    }
+
+    /// The same for this machine's own files: the outbox, the local history
+    /// and snapshots, the bank connections. These are read plain even with
+    /// encryption on, because a machine that is unlocked after encryption was
+    /// turned on elsewhere still holds them plain from before, and only this
+    /// machine's own user can write them.
+    pub fn open_local(&self, data: &[u8]) -> Result<Vec<u8>, StoreError> {
         if !is_sealed(data) {
             return Ok(data.to_vec());
         }
+        self.open_sealed(data)
+    }
+
+    fn open_sealed(&self, data: &[u8]) -> Result<Vec<u8>, StoreError> {
         let key = self.state.read().unwrap().key.clone();
         match key {
             Some(key) if envelope_of(data).is_some_and(|e| e.key_id == key.id) => key
@@ -620,10 +694,69 @@ mod tests {
         let sealed = vault.seal(b"x").unwrap();
         assert!(is_sealed(&sealed));
         assert_eq!(vault.open(&sealed).unwrap(), b"x");
-        assert_eq!(
-            vault.open(b"{\"plain\":true}").unwrap(),
-            b"{\"plain\":true}"
-        );
+    }
+
+    #[test]
+    fn once_encryption_is_on_a_plain_copy_in_a_store_is_refused() {
+        let plain = b"{\"plain\":true}";
+        let vault = Vault::new();
+        assert_eq!(vault.open(plain).unwrap(), plain, "off: read as it is");
+
+        let (key, _) = fresh();
+        vault.set(true, Some(key));
+        assert!(matches!(vault.open(plain), Err(StoreError::Unsealed)));
+
+        // Only while encryption is being turned on, and no longer after.
+        {
+            let _migrating = vault.migrating();
+            assert_eq!(vault.open(plain).unwrap(), plain);
+        }
+        assert!(matches!(vault.open(plain), Err(StoreError::Unsealed)));
+
+        // This machine's own files from before the key still read.
+        assert_eq!(vault.open_local(plain).unwrap(), plain);
+    }
+
+    #[test]
+    fn a_header_asking_for_an_absurd_cost_or_a_bad_salt_is_refused_not_obeyed() {
+        let (key, _) = fresh();
+        let good = key.envelope.clone();
+        let costs = [
+            Kdf {
+                memory_kib: u32::MAX,
+                ..QUICK
+            },
+            Kdf {
+                passes: u32::MAX,
+                ..QUICK
+            },
+            Kdf { passes: 0, ..QUICK },
+            Kdf { lanes: 0, ..QUICK },
+            Kdf {
+                lanes: 1_000,
+                ..QUICK
+            },
+            Kdf {
+                memory_kib: 1,
+                ..QUICK
+            },
+        ];
+        for kdf in costs {
+            let envelope = Envelope {
+                kdf,
+                ..good.clone()
+            };
+            assert_eq!(
+                unlock_with_passphrase(&envelope, "correct horse battery").unwrap_err(),
+                SealError::WrongPassphrase,
+                "{kdf:?}"
+            );
+        }
+        let mut short_salt = good.clone();
+        short_salt.passphrase.salt = "ab".into();
+        assert!(unlock_with_passphrase(&short_salt, "correct horse battery").is_err());
+        // The real figure is inside the bounds.
+        assert!(Kdf::STANDARD.params().is_some());
     }
 
     #[test]
