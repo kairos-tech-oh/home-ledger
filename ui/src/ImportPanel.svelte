@@ -273,7 +273,16 @@
         </thead>
         <tbody>
           {#each preview.rows as r, i (r.line)}
-            <tr class:off={!chosen[i]}>
+            <!-- Clicking anywhere on a row toggles it, so a box under a scrollbar is still in reach. -->
+            <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+            <tr
+              class:off={!chosen[i]}
+              class:pickable={!r.problem}
+              onclick={(e) => {
+                if (r.problem || (e.target as HTMLElement).closest("input, select, option")) return;
+                chosen[i] = !chosen[i];
+              }}
+            >
               <td><input type="checkbox" bind:checked={chosen[i]} disabled={!!r.problem} /></td>
               <td>{r.date || "—"}</td>
               <td>
@@ -349,6 +358,12 @@
     border-radius: calc(0.35rem * var(--round, 1));
     margin: 0.5rem 0;
   }
+  /* Room below the last row, so an overlay scrollbar never covers it. */
+  .table-wrap::after {
+    content: "";
+    display: block;
+    height: 1rem;
+  }
   table {
     width: 100%;
     border-collapse: collapse;
@@ -394,5 +409,11 @@
   }
   tr.off td {
     opacity: 0.55;
+  }
+  tr.pickable {
+    cursor: pointer;
+  }
+  tbody tr.pickable:hover td {
+    background: var(--raised);
   }
 </style>
