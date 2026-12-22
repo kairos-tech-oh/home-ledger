@@ -101,7 +101,30 @@ pub enum Publish {
 pub struct Gathered {
     pub entries: Vec<AuditEntry>,
     pub problems: Vec<String>,
+    /// Machines whose published history is not encrypted although
+    /// encryption is on, so it was left out; the person may override.
+    pub untrusted: Vec<Untrusted>,
     pub shared: bool,
+}
+
+/// One machine's history, left out because it is plain while encryption is
+/// on. Named so the person can tell whether it is a machine they know.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Untrusted {
+    /// The install it was published under.
+    pub install: String,
+    /// What that machine calls itself in its newest entry, read from the
+    /// untrusted copy only to name it; empty when it says nothing.
+    pub machine: String,
+}
+
+/// The name an untrusted history copy gives its machine, for showing only.
+fn machine_named_in(body: &[u8]) -> String {
+    parse(body)
+        .and_then(|entries| entries.into_iter().rev().find(|e| !e.actor.is_empty()))
+        .map(|e| ledger_domain::plain(&e.actor, 60))
+        .unwrap_or_default()
 }
 
 pub async fn publish(
@@ -171,6 +194,7 @@ pub async fn gather(primary: &dyn Store, install: &str, local: &[AuditEntry]) ->
         return Gathered {
             entries: local.to_vec(),
             problems,
+            untrusted: Vec::new(),
             shared: false,
         };
     };
@@ -183,12 +207,14 @@ pub async fn gather(primary: &dyn Store, install: &str, local: &[AuditEntry]) ->
             return Gathered {
                 entries: trim(union([local]), &now_iso()),
                 problems,
+                untrusted: Vec::new(),
                 shared: true,
             };
         }
     };
 
     let mut found: Vec<Vec<AuditEntry>> = vec![local.to_vec()];
+    let mut untrusted = Vec::new();
     for name in names {
         let Some(slot) = shelf.slot(&name) else {
             continue;
@@ -202,6 +228,16 @@ pub async fn gather(primary: &dyn Store, install: &str, local: &[AuditEntry]) ->
                 )),
             },
             Ok(None) => {}
+            Err(StoreError::Unsealed) if name != install => {
+                let machine = match slot.load_untrusted().await {
+                    Ok(Some(copy)) => machine_named_in(&copy.body),
+                    _ => String::new(),
+                };
+                untrusted.push(Untrusted {
+                    install: name,
+                    machine,
+                });
+            }
             Err(e) => problems.push(format!(
                 "History from one machine ({name}) could not be read and was skipped: {e}"
             )),
@@ -211,8 +247,27 @@ pub async fn gather(primary: &dyn Store, install: &str, local: &[AuditEntry]) ->
     Gathered {
         entries: trim(union(lists), &now_iso()),
         problems,
+        untrusted,
         shared: true,
     }
+}
+
+/// Takes another machine's plain history as it is, on the person's word, and
+/// encrypts it where it lies so it is read like any other from then on.
+/// Refused when it is not history this app wrote, or changed meanwhile.
+pub async fn trust(primary: &dyn Store, install: &str) -> Result<usize, StoreError> {
+    let Some(slot) = primary.shelf(FOLDER).and_then(|shelf| shelf.slot(install)) else {
+        return Err(StoreError::Denied("no such machine's history".into()));
+    };
+    let Some(copy) = slot.load_untrusted().await? else {
+        return Err(StoreError::Denied(
+            "that machine's history is no longer there".into(),
+        ));
+    };
+    let entries = parse(&copy.body)
+        .ok_or_else(|| StoreError::Corrupt("that is not history Home Ledger wrote".into()))?;
+    slot.save(&copy.body, Expect::Version(copy.version)).await?;
+    Ok(entries.len())
 }
 
 fn parse(body: &[u8]) -> Option<Vec<AuditEntry>> {

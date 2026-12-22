@@ -8,8 +8,8 @@ use ledger_app::sponsor_themes as sth;
 use ledger_app::{Answer, AppState};
 use ledger_app::{
     bucket_detail as bd, commands as cmd, dashboard as dash, encryption as enc, planning as plan,
-    quotes as q, snapshots as snap, spending as spend, storage as st, transactions as tx,
-    views as v,
+    quotes as q, restore as rp, snapshots as snap, spending as spend, storage as st,
+    transactions as tx, views as v,
 };
 use ledger_config::{Secret, StoreConfig};
 use ledger_store::{StoreStatus, SyncState};
@@ -104,6 +104,10 @@ forward! {
     bank_balances() -> Vec<bk::Proposal> => bk::bank_balances;
     bank_apply_balances(accounts: Vec<String>) -> usize => bk::bank_apply_balances;
 
+    restore_points() -> rp::RestorePoints => rp::restore_points;
+    restore_preview(id: String) -> cmd::ImportPreview => rp::restore_preview;
+    restore_apply(id: String) -> ImportReport => rp::restore_apply;
+
     take_snapshot(today: String) -> bool => snap::take_snapshot;
     snapshot_import_preview(path: String) -> snap::SnapshotImport => snap::snapshot_import_preview;
     snapshot_import(path: String) -> usize => snap::snapshot_import;
@@ -123,6 +127,7 @@ forward! {
     bucket_detail(id: String, today: String, offset_minutes: i64)
         -> bd::BucketDetail => bd::bucket_detail;
     history() -> v::HistoryView => v::history;
+    history_trust(install: String) -> usize => v::history_trust;
     projection() -> v::ProjectionView => v::projection;
 }
 

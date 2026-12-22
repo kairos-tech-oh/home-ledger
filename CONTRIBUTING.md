@@ -66,7 +66,27 @@ Test against something independent when you can: a figure computed another
 way, a sum taken to more digits, the provider's documented behaviour. A test
 that restates the implementation proves nothing.
 
+### Driving the screens
+
+`e2e/` drives the built app through
+[tauri-driver](https://v2.tauri.app/develop/tests/webdriver/) and WebdriverIO,
+each spec on a fresh copy of an invented ledger (`e2e/fixtures/ledger.json`),
+never a real one. It is slow, so CI runs it only on release pull requests into
+`main`, and from the Actions tab on demand. To run it yourself on Linux:
+
+```sh
+cargo install tauri-driver --version 2.2.0 --locked   # plus webkit2gtk-driver and xvfb
+npm --prefix e2e ci
+xvfb-run npm --prefix e2e test
+```
+
+A change to a screen that one of these specs drives should keep it passing,
+or change the spec with it.
+
 ### Before you open a pull request
+
+Open it against **`develop`**, the default branch. `main` only takes release
+pull requests from `develop`; see [docs/RELEASING.md](docs/RELEASING.md).
 
 ```sh
 npm run check          # svelte-check, cargo fmt, clippy with -D warnings, tests

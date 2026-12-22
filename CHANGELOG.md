@@ -10,10 +10,32 @@ described here but have no tags of their own.
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-22
+
+### Added
+- **Restore points.** The bottom of the History page lists the earlier copies
+  of the ledger that its primary store kept: the last 20 saves on a folder,
+  object versions on S3 (when the bucket has versioning on), and revisions on
+  Google Drive. Preview what any one of them held, then put it back. Putting a
+  copy back is a new save, so it can be undone the same way.
+- **Change the passphrase, or make a new recovery code,** from the Encryption
+  panel without turning encryption off. Other machines pick up the change the
+  next time they open the ledger.
+
 ### Changed
 - **Holdings fold by account.** Click an account's heading on the Holdings page
   to hide its holdings and keep just its total, or use Collapse all. Folded
   accounts stay folded on this computer.
+- **History names a machine whose unencrypted history it left out**, by name
+  and id, and offers to take it in anyway after explaining the risk. Opening
+  the ledger on that machine is still the safer fix.
+- When an S3 store refuses to list earlier copies, the message names the
+  permissions the IAM policy is missing. [docs/STORAGE.md](docs/STORAGE.md)
+  has an example policy.
+- The README shows screenshots of the app.
+
+### Security
+- **Dependencies updated** to versions that include upstream fixes.
 
 ## [0.6.0] - 2026-12-22
 

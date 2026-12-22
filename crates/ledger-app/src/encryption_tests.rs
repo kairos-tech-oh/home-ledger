@@ -336,3 +336,113 @@ async fn a_new_recovery_code_retires_the_old_one() {
     unlock(&spare, fresh).await.unwrap();
     assert!(types(&spare).await.contains(&"Vacation fund".to_string()));
 }
+
+#[tokio::test]
+async fn an_earlier_copy_can_be_put_back_and_none_is_left_readable_once_encrypted() {
+    let root = tempfile::tempdir().unwrap();
+    let ledger = shared(root.path());
+    let desk = machine(root.path(), "desk", &ledger);
+    apply_value(
+        &desk,
+        json!({"op": "set", "kind": "account", "id": "", "record": {"name": "Checking", "type": "checking", "total": 100}}),
+    )
+    .await
+    .unwrap();
+    add_type(&desk, "Vacation fund").await;
+    add_type(&desk, "Mistake").await;
+    assert!(types(&desk).await.contains(&"Mistake".to_string()));
+
+    // The copy saved just before the mistake is the newest earlier one.
+    let found = crate::restore::restore_points(&desk).await.unwrap();
+    let before = found
+        .points
+        .iter()
+        .find(|p| !p.current)
+        .expect("an earlier copy")
+        .id
+        .clone();
+    let preview = crate::restore::restore_preview(&desk, before.clone())
+        .await
+        .unwrap();
+    assert!(preview.replaces > 0);
+    crate::restore::restore_apply(&desk, before).await.unwrap();
+    let now = types(&desk).await;
+    assert!(now.contains(&"Vacation fund".to_string()));
+    assert!(!now.contains(&"Mistake".to_string()));
+
+    // Turning encryption on leaves no readable copy behind, and what is kept
+    // from then on is sealed and still restores.
+    enable(&desk, PASSPHRASE.into(), QUICK).await.unwrap();
+    let kept = ledger.parent().unwrap().join(".versions/ledger");
+    for entry in std::fs::read_dir(&kept).unwrap() {
+        assert!(
+            is_sealed(&bytes(&entry.unwrap().path())),
+            "a readable copy was left"
+        );
+    }
+    add_type(&desk, "After encryption").await;
+    let found = crate::restore::restore_points(&desk).await.unwrap();
+    let sealed_copy = found.points[0].id.clone();
+    crate::restore::restore_preview(&desk, sealed_copy)
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn another_machines_plain_history_is_named_and_can_be_overridden_on_purpose() {
+    let root = tempfile::tempdir().unwrap();
+    let ledger = shared(root.path());
+    let desk = machine(root.path(), "desk", &ledger);
+    let laptop = machine(root.path(), "laptop", &ledger);
+    add_type(&desk, "Vacation fund").await;
+    add_type(&laptop, "Gifts").await;
+    let (primary, install) = laptop.primary_and_install().await;
+    crate::audit::share(
+        primary,
+        install.clone(),
+        laptop.places.data_dir.clone(),
+        laptop.vault.clone(),
+    )
+    .await;
+    enable(&desk, PASSPHRASE.into(), QUICK).await.unwrap();
+
+    // Left out, and named by machine and install, not believed.
+    let view = crate::views::history(&desk).await.unwrap();
+    assert_eq!(
+        view.untrusted,
+        [crate::audit::Untrusted {
+            install: install.clone(),
+            machine: "laptop".into()
+        }]
+    );
+    assert!(
+        !serde_json::to_string(&view.entries)
+            .unwrap()
+            .contains("Gifts")
+    );
+
+    // Overridden on purpose: read as it is, encrypted in place, then read like
+    // any other machine's.
+    let held = crate::views::history_trust(&desk, install.clone())
+        .await
+        .unwrap();
+    assert!(held > 0);
+    let published = ledger
+        .parent()
+        .unwrap()
+        .join("history")
+        .join(format!("{install}.json"));
+    assert!(is_sealed(&bytes(&published)));
+    let view = crate::views::history(&desk).await.unwrap();
+    assert!(view.untrusted.is_empty());
+    assert!(
+        serde_json::to_string(&view.entries)
+            .unwrap()
+            .contains("Gifts")
+    );
+    assert!(
+        crate::views::history_trust(&desk, "../x".into())
+            .await
+            .is_err()
+    );
+}

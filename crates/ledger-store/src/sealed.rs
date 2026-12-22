@@ -28,7 +28,8 @@
 //! written plain again.
 
 use crate::store::{
-    Capabilities, Expect, Health, Shelf, Snapshot, Store, StoreError, StoreId, StoreKind, Version,
+    Capabilities, Expect, Health, Saved, Shelf, Snapshot, Store, StoreError, StoreId, StoreKind,
+    Version,
 };
 use async_trait::async_trait;
 use chacha20poly1305::aead::rand_core::RngCore;
@@ -645,6 +646,28 @@ impl Store for Sealed {
         let sealed = self.vault.seal(body)?;
         self.inner.save(&sealed, expect).await
     }
+    async fn versions(&self) -> Result<Vec<Saved>, StoreError> {
+        self.inner.versions().await
+    }
+    /// Sealed copies open as usual; a plain one comes back as it is, for the
+    /// caller that asked for exactly that.
+    async fn load_untrusted(&self) -> Result<Option<Snapshot>, StoreError> {
+        match self.inner.load().await? {
+            Some(s) if is_sealed(&s.body) => Ok(Some(Snapshot {
+                body: self.vault.open(&s.body)?,
+                version: s.version,
+            })),
+            other => Ok(other),
+        }
+    }
+    /// Opened like the current copy: with encryption on, an earlier copy
+    /// that is not sealed is refused, whoever left it there.
+    async fn load_version(&self, id: &str) -> Result<Option<Vec<u8>>, StoreError> {
+        match self.inner.load_version(id).await? {
+            Some(body) => Ok(Some(self.vault.open(&body)?)),
+            None => Ok(None),
+        }
+    }
     fn shelf(&self, folder: &str) -> Option<Arc<dyn Shelf>> {
         let inner = self.inner.shelf(folder)?;
         Some(Arc::new(SealedShelf {
@@ -802,6 +825,28 @@ mod tests {
         let _ = vault.open(&newer.seal(b"new"));
         let _ = vault.open(&key.seal(b"old, read second"));
         assert_eq!(vault.waiting().unwrap().rev, 1);
+    }
+
+    #[tokio::test]
+    async fn an_earlier_copy_that_is_not_sealed_is_refused_once_encryption_is_on() {
+        let dir = tempfile::tempdir().unwrap();
+        let inner = Arc::new(crate::local::LocalStore::new(
+            "l",
+            dir.path().join("ledger.json"),
+        ));
+        inner.save(b"plain one", Expect::Absent).await.unwrap();
+        let v = inner.load().await.unwrap().unwrap().version;
+        inner.save(b"plain two", Expect::Version(v)).await.unwrap();
+        let id = inner.versions().await.unwrap()[0].id.clone();
+
+        let vault = Vault::new();
+        let (key, _) = fresh();
+        vault.set(true, Some(key));
+        let sealed = Sealed::wrap(inner, vault);
+        assert!(matches!(
+            sealed.load_version(&id).await,
+            Err(StoreError::Unsealed)
+        ));
     }
 
     #[test]

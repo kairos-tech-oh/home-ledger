@@ -22,6 +22,7 @@ mod history_sync_tests;
 pub mod planning;
 pub mod plugin_history;
 pub mod quotes;
+pub mod restore;
 pub mod sealed_file;
 pub mod snapshots;
 pub mod spending;

@@ -372,7 +372,7 @@
   {:else if tab === "aireview"}
     <AiReview {revision} onsetup={() => { settingsStart = "ai"; tab = "storage"; }} />
   {:else if tab === "history"}
-    <History />
+    <History onchanged={load} />
   {/if}
   {/if}
 </main>

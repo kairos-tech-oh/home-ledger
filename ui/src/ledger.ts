@@ -647,6 +647,8 @@ export interface LedgerView {
 export interface HistoryView {
   entries: HistoryEntry[];
   problems: string[];
+  /** Machines whose history was left out: plain while encryption is on. */
+  untrusted: { install: string; machine: string }[];
   shared: boolean;
 }
 
@@ -1003,9 +1005,51 @@ export const bank = {
   applyBalances: (accounts: string[]) => invoke<number>("bank_apply_balances", { accounts }),
 };
 
+/** An earlier copy of the ledger the source of truth kept. */
+export interface Saved {
+  id: string;
+  savedAt: string;
+  size: number;
+  current: boolean;
+}
+
+export interface RestorePoints {
+  store: string;
+  points: Saved[];
+  note: string;
+}
+
+/** What making a document the ledger would bring, counted by kind. */
+export interface DocumentReport {
+  accounts: number;
+  income: number;
+  budget: number;
+  buckets: number;
+  holdings: number;
+  goals: number;
+  templates: number;
+  reconciliations: number;
+  skipped: string[];
+  carried: string[];
+}
+
+export interface DocumentPreview {
+  report: DocumentReport;
+  /** Records the current ledger holds, all replaced. */
+  replaces: number;
+}
+
+export const restore = {
+  points: () => invoke<RestorePoints>("restore_points"),
+  preview: (id: string) => invoke<DocumentPreview>("restore_preview", { id }),
+  apply: (id: string) => invoke<DocumentReport>("restore_apply", { id }),
+};
+
 export const ledger = {
   read: () => invoke<LedgerView>("ledger"),
   history: () => invoke<HistoryView>("history"),
+  /** Reads one machine's plain history as it is and encrypts it in place. */
+  historyTrust: (install: string) => invoke<number>("history_trust", { install }),
   bucketDetail: (id: string) =>
     invoke<BucketDetail>("bucket_detail", {
       id,

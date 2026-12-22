@@ -1,0 +1,672 @@
+{
+ "v": 3,
+ "accounts": [
+  {
+   "id": "18448fa67908e7825cc33bd7019da625",
+   "name": "Everyday Checking",
+   "type": "checking",
+   "institution": "Northwind Bank",
+   "total": 6400
+  },
+  {
+   "id": "33681ca9f628bbf6c9407f6bd8bef4c5",
+   "name": "High-Yield Savings",
+   "type": "savings",
+   "institution": "Northwind Bank",
+   "total": 26800
+  },
+  {
+   "id": "f44b034aef1a7cc741ea35e05ef0a048",
+   "name": "Rewards Card",
+   "type": "credit",
+   "institution": "Contoso Card",
+   "total": 1240,
+   "availableCredit": 13760
+  },
+  {
+   "id": "cbd0ee8124dac1ce28931afebdbfb22f",
+   "name": "Brokerage",
+   "type": "investment",
+   "institution": "Fabrikam Invest",
+   "total": 1200
+  },
+  {
+   "id": "60392dbca03816619546bdeb1477d19c",
+   "name": "Alex 401(k)",
+   "type": "retirement-traditional",
+   "institution": "Fabrikam Invest",
+   "total": 84000,
+   "retirement": {
+    "monthlyContribution": 750,
+    "autoContribute": false,
+    "sleeves": [
+     {
+      "id": "0e9009c31c74612611e2e385ab4ee78f",
+      "name": "US stocks",
+      "percent": 60,
+      "assetClass": "us-large"
+     },
+     {
+      "id": "2e7c874b6fed4ff7347687b64a1f209f",
+      "name": "International",
+      "percent": 25,
+      "assetClass": "international"
+     },
+     {
+      "id": "a6fb2934f827367f0a2d25cc20823e2b",
+      "name": "Bonds",
+      "percent": 15,
+      "assetClass": "bonds"
+     }
+    ]
+   }
+  },
+  {
+   "id": "19db3f9d4355ee6848d69847102cd980",
+   "name": "Jordan Roth IRA",
+   "type": "retirement-roth",
+   "institution": "Fabrikam Invest",
+   "total": 31500,
+   "retirement": {
+    "monthlyContribution": 500,
+    "autoContribute": false,
+    "sleeves": [
+     {
+      "id": "1e81a2fabe35542b3e61fe3d2243fcbc",
+      "name": "Target date fund",
+      "percent": 100,
+      "assetClass": "us-large"
+     }
+    ]
+   }
+  },
+  {
+   "id": "8c819abfbc1a232f5a42dcfe31027c87",
+   "name": "Home",
+   "type": "property",
+   "total": 410000,
+   "loanAccountId": "2c4507dc882fade7ac11938a5eef561a"
+  },
+  {
+   "id": "2c4507dc882fade7ac11938a5eef561a",
+   "name": "Mortgage",
+   "type": "loan",
+   "institution": "Northwind Bank",
+   "total": 286000,
+   "debts": [
+    {
+     "id": "620a2cebf72bd67c894fa6bc79299db3",
+     "name": "30-year fixed",
+     "kind": "mortgage",
+     "balance": 286000,
+     "rate": 6.25,
+     "payment": 2150
+    }
+   ]
+  },
+  {
+   "id": "4083e1e55b5fb9f99373eafbdbdef6c5",
+   "name": "Family Car",
+   "type": "vehicle",
+   "total": 18000,
+   "loanAccountId": "e9af33defeadeea3318133764698d44b"
+  },
+  {
+   "id": "e9af33defeadeea3318133764698d44b",
+   "name": "Auto Loan",
+   "type": "loan",
+   "institution": "Contoso Credit Union",
+   "total": 9600,
+   "debts": [
+    {
+     "id": "3c279868c0479187315edd2b5557c3bc",
+     "name": "Car loan",
+     "kind": "auto-loan",
+     "balance": 9600,
+     "rate": 4.9,
+     "payment": 410
+    }
+   ]
+  }
+ ],
+ "income": [
+  {
+   "id": "53b741747f9d312e7755f089d7c9ea90",
+   "name": "Alex salary",
+   "owner": "Alex",
+   "monthlyTotal": 6500,
+   "frequency": "biweekly",
+   "accountId": "18448fa67908e7825cc33bd7019da625"
+  },
+  {
+   "id": "64e3c9db2db48efc1f74d58aa2bfb732",
+   "name": "Jordan salary",
+   "owner": "Jordan",
+   "monthlyTotal": 4800,
+   "frequency": "semimonthly",
+   "accountId": "18448fa67908e7825cc33bd7019da625"
+  }
+ ],
+ "budget": [
+  {
+   "id": "5731609ad56ef6645369fac333c35c31",
+   "name": "Mortgage",
+   "type": "Living",
+   "monthlyAmount": 2150,
+   "accountId": "18448fa67908e7825cc33bd7019da625"
+  },
+  {
+   "id": "b11036c91d7315d1cd9b4c31242696e4",
+   "name": "Utilities",
+   "type": "Living",
+   "monthlyAmount": 320,
+   "accountId": "18448fa67908e7825cc33bd7019da625",
+   "expenses": [
+    {
+     "id": "9ea224911dbba5d06df6ce6f2e4c1277",
+     "name": "Electric",
+     "amount": 140,
+     "accountId": "18448fa67908e7825cc33bd7019da625",
+     "recurring": true,
+     "drawDate": "2027-01-05",
+     "interval": "monthly"
+    },
+    {
+     "id": "cf382075108aa05587f0779226ef129e",
+     "name": "Internet",
+     "amount": 80,
+     "accountId": "18448fa67908e7825cc33bd7019da625",
+     "recurring": true,
+     "drawDate": "2027-01-12",
+     "interval": "monthly"
+    },
+    {
+     "id": "d4f7a0c21c85492f0980bae37c83200a",
+     "name": "Water",
+     "amount": 300,
+     "accountId": "18448fa67908e7825cc33bd7019da625",
+     "recurring": true,
+     "drawDate": "2027-02-01",
+     "interval": "quarterly"
+    }
+   ]
+  },
+  {
+   "id": "59f133d6c76b158e8492ded34502d6a4",
+   "name": "Groceries",
+   "type": "Living",
+   "monthlyAmount": 900,
+   "accountId": "18448fa67908e7825cc33bd7019da625",
+   "bucketId": "282e95108ccdabdf4634e0954ef106c9"
+  },
+  {
+   "id": "4fb4da4101aade5b4777eb96c2b497b2",
+   "name": "Childcare",
+   "type": "Living",
+   "monthlyAmount": 1200,
+   "accountId": "18448fa67908e7825cc33bd7019da625"
+  },
+  {
+   "id": "92868ffbacf5d577bab1c166cf67d764",
+   "name": "Insurance",
+   "type": "Living",
+   "monthlyAmount": 260,
+   "accountId": "18448fa67908e7825cc33bd7019da625",
+   "expenses": [
+    {
+     "id": "51cc59c0bce4d567c6f6f87cf8f9848b",
+     "name": "Auto insurance",
+     "amount": 780,
+     "accountId": "18448fa67908e7825cc33bd7019da625",
+     "recurring": true,
+     "drawDate": "2027-03-01",
+     "interval": "every6months"
+    },
+    {
+     "id": "39440e088ca4e871fa45c5a6d8cc7e90",
+     "name": "Life insurance",
+     "amount": 600,
+     "accountId": "18448fa67908e7825cc33bd7019da625",
+     "recurring": true,
+     "drawDate": "2027-06-15",
+     "interval": "yearly"
+    }
+   ]
+  },
+  {
+   "id": "6c02ce8d01e8104f3f4ce98b969a921f",
+   "name": "Car payment",
+   "type": "Living",
+   "monthlyAmount": 410,
+   "accountId": "18448fa67908e7825cc33bd7019da625"
+  },
+  {
+   "id": "fcc9a0764b7b65184132ad338edda12e",
+   "name": "Gas and transit",
+   "type": "Living",
+   "monthlyAmount": 250,
+   "accountId": "18448fa67908e7825cc33bd7019da625"
+  },
+  {
+   "id": "6a1ada00a268a965bd9cac81127eb6e9",
+   "name": "Health",
+   "type": "Living",
+   "monthlyAmount": 200,
+   "accountId": "18448fa67908e7825cc33bd7019da625"
+  },
+  {
+   "id": "2b42b4fcfc3adad8784b6caa210271f9",
+   "name": "Dining out",
+   "type": "Spending",
+   "monthlyAmount": 300,
+   "accountId": "18448fa67908e7825cc33bd7019da625"
+  },
+  {
+   "id": "2def35a9657aea69a9c196790cba9cb7",
+   "name": "Subscriptions",
+   "type": "Spending",
+   "monthlyAmount": 85,
+   "accountId": "18448fa67908e7825cc33bd7019da625",
+   "expenses": [
+    {
+     "id": "48a0beeaded8976ac784e21a96e5507a",
+     "name": "Streaming",
+     "amount": 18,
+     "accountId": "18448fa67908e7825cc33bd7019da625",
+     "recurring": true,
+     "drawDate": "2027-01-03",
+     "interval": "monthly"
+    },
+    {
+     "id": "f7edf285a05bd44280780465adf67ff3",
+     "name": "Music",
+     "amount": 12,
+     "accountId": "18448fa67908e7825cc33bd7019da625",
+     "recurring": true,
+     "drawDate": "2027-01-09",
+     "interval": "monthly"
+    },
+    {
+     "id": "475fcaa62cf44cb344be2a82fbb0e9ae",
+     "name": "Cloud storage",
+     "amount": 10,
+     "accountId": "18448fa67908e7825cc33bd7019da625",
+     "recurring": true,
+     "drawDate": "2027-01-20",
+     "interval": "monthly"
+    }
+   ]
+  },
+  {
+   "id": "adca52e5518905ccc828a143b250c649",
+   "name": "Fun money",
+   "type": "Spending",
+   "monthlyAmount": 300,
+   "accountId": "18448fa67908e7825cc33bd7019da625"
+  },
+  {
+   "id": "c1be11f914d7872f12bb0d52cd685dec",
+   "name": "Emergency fund",
+   "type": "Savings (Needs)",
+   "monthlyAmount": 500,
+   "accountId": "33681ca9f628bbf6c9407f6bd8bef4c5",
+   "bucketId": "b314db20251f571aa05d1071176abbd2"
+  },
+  {
+   "id": "8c7872ce715cec7f6b0aecf51e68a4e8",
+   "name": "Home repairs",
+   "type": "Savings (Needs)",
+   "monthlyAmount": 300,
+   "accountId": "33681ca9f628bbf6c9407f6bd8bef4c5",
+   "bucketId": "2e586f31cfca706d46477f4e9d7bd2e4",
+   "expenses": [
+    {
+     "id": "1de4312c2397c094d5d8957ba6aec78e",
+     "name": "Roof inspection",
+     "amount": 350,
+     "accountId": "33681ca9f628bbf6c9407f6bd8bef4c5",
+     "recurring": false,
+     "drawDate": "2027-04-10"
+    }
+   ]
+  },
+  {
+   "id": "232be48f8e88685d9d17b8b2f8859529",
+   "name": "Car maintenance",
+   "type": "Savings (Needs)",
+   "monthlyAmount": 150,
+   "accountId": "33681ca9f628bbf6c9407f6bd8bef4c5",
+   "bucketId": "c1585227858b3707f1cdb13872b33839",
+   "expenses": [
+    {
+     "id": "9dbe6ad6068617da8c28ea7d68811be6",
+     "name": "New tires",
+     "amount": 820,
+     "accountId": "33681ca9f628bbf6c9407f6bd8bef4c5",
+     "recurring": false,
+     "drawDate": "2027-03-20"
+    }
+   ]
+  },
+  {
+   "id": "c949b766c5ea116364b506d999bfdd32",
+   "name": "Vacation",
+   "type": "Savings (Wants)",
+   "monthlyAmount": 400,
+   "accountId": "33681ca9f628bbf6c9407f6bd8bef4c5",
+   "bucketId": "56652699bfa4ebb110a880cc01e62e3a",
+   "expenses": [
+    {
+     "id": "dcde258c62d3d2b762e5545ba01e97e7",
+     "name": "Summer trip",
+     "amount": 4800,
+     "accountId": "33681ca9f628bbf6c9407f6bd8bef4c5",
+     "recurring": false,
+     "drawDate": "2027-07-02"
+    }
+   ]
+  },
+  {
+   "id": "80af3e85ad71c982bb477d0415594e99",
+   "name": "Holiday gifts",
+   "type": "Savings (Wants)",
+   "monthlyAmount": 125,
+   "accountId": "33681ca9f628bbf6c9407f6bd8bef4c5",
+   "bucketId": "af130a2da1c30aae4ae427bbb9c4b105",
+   "expenses": [
+    {
+     "id": "4ac0b38f67b50a60eb685583b3c152b9",
+     "name": "Holiday shopping",
+     "amount": 1400,
+     "accountId": "18448fa67908e7825cc33bd7019da625",
+     "recurring": true,
+     "drawDate": "2027-11-26",
+     "interval": "yearly"
+    }
+   ]
+  },
+  {
+   "id": "55c5835bdff306c831b9e1cea58d9020",
+   "name": "Giving",
+   "type": "Giving/Tithe",
+   "monthlyAmount": 0,
+   "accountId": "18448fa67908e7825cc33bd7019da625",
+   "percent": 5,
+   "incomeIds": [
+    "53b741747f9d312e7755f089d7c9ea90",
+    "64e3c9db2db48efc1f74d58aa2bfb732"
+   ]
+  },
+  {
+   "id": "c2e64ea8373b0753d0aef408b9a4f678",
+   "name": "Brokerage",
+   "type": "Investing",
+   "monthlyAmount": 600,
+   "accountId": "cbd0ee8124dac1ce28931afebdbfb22f"
+  },
+  {
+   "id": "859e57b100d134614e9355c044b5fc6f",
+   "name": "Retirement",
+   "type": "Investing",
+   "monthlyAmount": 1250,
+   "accountId": "18448fa67908e7825cc33bd7019da625"
+  }
+ ],
+ "buckets": [
+  {
+   "id": "b314db20251f571aa05d1071176abbd2",
+   "name": "Emergency Fund",
+   "targetAmount": 20000,
+   "currentTotal": 15000,
+   "linkedAccountId": "33681ca9f628bbf6c9407f6bd8bef4c5"
+  },
+  {
+   "id": "56652699bfa4ebb110a880cc01e62e3a",
+   "name": "Vacation",
+   "targetAmount": 6000,
+   "currentTotal": 3200,
+   "linkedAccountId": "33681ca9f628bbf6c9407f6bd8bef4c5"
+  },
+  {
+   "id": "2e586f31cfca706d46477f4e9d7bd2e4",
+   "name": "Home Repairs",
+   "targetAmount": 10000,
+   "currentTotal": 4600,
+   "linkedAccountId": "33681ca9f628bbf6c9407f6bd8bef4c5"
+  },
+  {
+   "id": "c1585227858b3707f1cdb13872b33839",
+   "name": "Car Maintenance",
+   "targetAmount": 2000,
+   "currentTotal": 1100,
+   "linkedAccountId": "33681ca9f628bbf6c9407f6bd8bef4c5"
+  },
+  {
+   "id": "af130a2da1c30aae4ae427bbb9c4b105",
+   "name": "Holiday Gifts",
+   "targetAmount": 1500,
+   "currentTotal": 900,
+   "linkedAccountId": "33681ca9f628bbf6c9407f6bd8bef4c5"
+  },
+  {
+   "id": "282e95108ccdabdf4634e0954ef106c9",
+   "name": "Groceries",
+   "currentTotal": 450,
+   "linkedAccountId": "18448fa67908e7825cc33bd7019da625",
+   "whenShort": "everyday"
+  }
+ ],
+ "investments": [
+  {
+   "id": "a1ed08e0ea5868e11ca573141a3b65f5",
+   "name": "Total Stock Market ETF",
+   "ticker": "VTI",
+   "type": "Stock/Security",
+   "quantity": 85,
+   "costBasis": 19550,
+   "accountId": "cbd0ee8124dac1ce28931afebdbfb22f",
+   "price": 330.0,
+   "priceAt": "2026-12-22",
+   "assetClass": "us-large",
+   "purchaseDate": "2023-03-15"
+  },
+  {
+   "id": "e248e725ff2701c8a34ea521d1e0071d",
+   "name": "Total International ETF",
+   "ticker": "VXUS",
+   "type": "Stock/Security",
+   "quantity": 140,
+   "costBasis": 8400,
+   "accountId": "cbd0ee8124dac1ce28931afebdbfb22f",
+   "price": 68.0,
+   "priceAt": "2026-12-22",
+   "assetClass": "international",
+   "purchaseDate": "2023-03-15"
+  },
+  {
+   "id": "acc844b79fc375095a7fa0d26b811317",
+   "name": "Total Bond Market ETF",
+   "ticker": "BND",
+   "type": "Bond",
+   "quantity": 60,
+   "costBasis": 4380,
+   "accountId": "cbd0ee8124dac1ce28931afebdbfb22f",
+   "price": 73.0,
+   "priceAt": "2026-12-22",
+   "assetClass": "bonds",
+   "purchaseDate": "2024-01-10"
+  },
+  {
+   "id": "bbc4a3c67a2c070a90394e4c7a924f78",
+   "name": "Target Retirement 2055",
+   "ticker": "VFFVX",
+   "type": "Stock/Security",
+   "quantity": 150,
+   "costBasis": 6000,
+   "accountId": "19db3f9d4355ee6848d69847102cd980",
+   "price": 52.0,
+   "priceAt": "2026-12-22"
+  }
+ ],
+ "goals": [
+  {
+   "id": "d5610125d75b48d50cce62161ce41acf",
+   "name": "Six months of expenses",
+   "bucketId": "b314db20251f571aa05d1071176abbd2",
+   "targetAmount": 20000
+  },
+  {
+   "id": "43a1019ce009dbe9b0fc36987515d094",
+   "name": "Summer trip",
+   "bucketId": "56652699bfa4ebb110a880cc01e62e3a",
+   "targetAmount": 6000
+  },
+  {
+   "id": "6425a42fb0b8281a20192d275bd9a6a4",
+   "name": "New roof",
+   "bucketId": "2e586f31cfca706d46477f4e9d7bd2e4",
+   "targetAmount": 10000
+  }
+ ],
+ "reconciliations": [
+  {
+   "id": "b7c2377ce1ef833e595522fd6f2fba83",
+   "card": "Rewards Card",
+   "cardAccountId": "f44b034aef1a7cc741ea35e05ef0a048",
+   "statementDate": "2026-12-20",
+   "balance": 1250.8,
+   "spendSourceId": "18448fa67908e7825cc33bd7019da625",
+   "status": "open",
+   "lines": [
+    {
+     "id": "e235be33ebac472b5e1f9bb0719a6356",
+     "label": "Grocery market",
+     "member": "Jordan",
+     "spentOn": "2026-11-24",
+     "amount": 142.18,
+     "bucketId": "282e95108ccdabdf4634e0954ef106c9"
+    },
+    {
+     "id": "9ca82fd741c7d4575a2daa4e606f8bb8",
+     "label": "Coffee shop",
+     "member": "Alex",
+     "spentOn": "2026-11-25",
+     "amount": 6.75,
+     "bucketId": ""
+    },
+    {
+     "id": "f115c10f2d680a711377ddd47b8916ae",
+     "label": "Gas station",
+     "member": "Alex",
+     "spentOn": "2026-11-27",
+     "amount": 48.2,
+     "bucketId": ""
+    },
+    {
+     "id": "e74b83b103e2c732e60f47ba661516af",
+     "label": "Grocery market",
+     "member": "Alex",
+     "spentOn": "2026-12-01",
+     "amount": 118.4,
+     "bucketId": "282e95108ccdabdf4634e0954ef106c9"
+    },
+    {
+     "id": "4414d5bf60220852ad37773196a36f86",
+     "label": "Toy store",
+     "member": "Jordan",
+     "spentOn": "2026-12-03",
+     "amount": 64.99,
+     "bucketId": "af130a2da1c30aae4ae427bbb9c4b105"
+    },
+    {
+     "id": "489996dec614a1482e61aa3b54da6764",
+     "label": "Pizza night",
+     "member": "All",
+     "spentOn": "2026-12-05",
+     "amount": 38.5,
+     "bucketId": ""
+    },
+    {
+     "id": "ce4636a52c3c27cb3876dbed30311385",
+     "label": "Hardware store",
+     "member": "Alex",
+     "spentOn": "2026-12-06",
+     "amount": 89.12,
+     "bucketId": "2e586f31cfca706d46477f4e9d7bd2e4"
+    },
+    {
+     "id": "f95fa2773a25c1893278c495085c5ec5",
+     "label": "Grocery market",
+     "member": "Jordan",
+     "spentOn": "2026-12-08",
+     "amount": 131.77,
+     "bucketId": "282e95108ccdabdf4634e0954ef106c9"
+    },
+    {
+     "id": "d3567afba10d95b1c86fe276eb1c21c1",
+     "label": "Bookshop",
+     "member": "Jordan",
+     "spentOn": "2026-12-09",
+     "amount": 27.45,
+     "bucketId": "af130a2da1c30aae4ae427bbb9c4b105"
+    },
+    {
+     "id": "718790f58d8d13e20cd96e23af680f6e",
+     "label": "Oil change",
+     "member": "Alex",
+     "spentOn": "2026-12-11",
+     "amount": 74.99,
+     "bucketId": "c1585227858b3707f1cdb13872b33839"
+    },
+    {
+     "id": "ec96feb17a90e096cc09111edab992ac",
+     "label": "Streaming",
+     "member": "All",
+     "spentOn": "2026-12-03",
+     "amount": 18.0,
+     "bucketId": ""
+    },
+    {
+     "id": "07bfaf16549dae503beca712a2cffe06",
+     "label": "Pharmacy",
+     "member": "Jordan",
+     "spentOn": "2026-12-14",
+     "amount": 22.3,
+     "bucketId": ""
+    },
+    {
+     "id": "5b0a995e478bbfd76e5b5ec612dc6207",
+     "label": "Grocery market",
+     "member": "Alex",
+     "spentOn": "2026-12-15",
+     "amount": 97.65,
+     "bucketId": "282e95108ccdabdf4634e0954ef106c9"
+    },
+    {
+     "id": "d707a035dbc140e794f20bf3cb9149c0",
+     "label": "Airline deposit",
+     "member": "All",
+     "spentOn": "2026-12-16",
+     "amount": 250.0,
+     "bucketId": "56652699bfa4ebb110a880cc01e62e3a"
+    },
+    {
+     "id": "bdc51baa7107248c3c6d5e9e0b19781b",
+     "label": "Restaurant",
+     "member": "All",
+     "spentOn": "2026-12-18",
+     "amount": 76.4,
+     "bucketId": ""
+    },
+    {
+     "id": "5e50690098cad6f40b94a508797fbd99",
+     "label": "Gas station",
+     "member": "Jordan",
+     "spentOn": "2026-12-19",
+     "amount": 44.1,
+     "bucketId": ""
+    }
+   ]
+  }
+ ]
+}
