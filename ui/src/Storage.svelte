@@ -511,7 +511,7 @@
           </div>
           <div class="setting">
             <div class="setting-text">
-              <label class="setting-name" for="colors">Colours</label>
+              <label class="setting-name" for="colors">Colors</label>
               <p class="note">
                 Themes you make are kept in the ledger, so every computer has them; which one
                 this computer wears is its own choice. A theme fits every style.
