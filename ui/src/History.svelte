@@ -2,11 +2,17 @@
   import { actionTone } from "./actions";
   import { ledger, money, when, type HistoryEntry } from "./ledger";
   import RestorePoints from "./RestorePoints.svelte";
+  import Modal from "./Modal.svelte";
 
   let { onchanged = () => {} }: { onchanged?: () => void } = $props();
 
   let entries = $state<HistoryEntry[]>([]);
   let problems = $state<string[]>([]);
+  let untrusted = $state<{ install: string; machine: string }[]>([]);
+  // The machine whose history the person is deciding whether to override.
+  let overriding = $state<{ install: string; machine: string } | null>(null);
+  let overrideBusy = $state(false);
+  let overrideError = $state("");
   let shared = $state(true);
   let loading = $state(true);
   let error = $state("");
@@ -72,17 +78,40 @@
     return [e.actor, e.client, e.via].filter(Boolean).join(" · ");
   }
 
-  $effect(() => {
-    ledger
+  function load() {
+    return ledger
       .history()
       .then((view) => {
         entries = view.entries;
         problems = view.problems;
+        untrusted = view.untrusted;
         shared = view.shared;
       })
       .catch((e) => (error = String(e)))
       .finally(() => (loading = false));
+  }
+
+  $effect(() => {
+    load();
   });
+
+  const machineLabel = (m: { install: string; machine: string }) =>
+    m.machine ? `${m.machine} · ${m.install}` : m.install;
+
+  async function override() {
+    if (!overriding) return;
+    overrideBusy = true;
+    overrideError = "";
+    try {
+      await ledger.historyTrust(overriding.install);
+      overriding = null;
+      await load();
+    } catch (e) {
+      overrideError = String(e);
+    } finally {
+      overrideBusy = false;
+    }
+  }
 </script>
 
 <div class="section-head">
@@ -120,6 +149,46 @@
 </p>
 
 {#each problems as problem}<p class="error">{problem}</p>{/each}
+{#each untrusted as m (m.install)}
+  <div class="error untrusted">
+    <span>
+      History from one machine ({machineLabel(m)}) was skipped: it is not encrypted, but
+      encryption is on, so it was not trusted.
+    </span>
+    <button class="bare" onclick={() => { overriding = m; overrideError = ""; }}>Override…</button>
+  </div>
+{/each}
+
+{#if overriding}
+  <Modal onclose={() => (overriding = null)}>
+    <div class="panel">
+      <h3>Trust this machine's history?</h3>
+      <p>
+        The history published by <strong>{machineLabel(overriding)}</strong> is stored as readable
+        text, but your ledger is encrypted. Home Ledger never writes it that way once encryption is
+        on, so it was left out rather than believed.
+      </p>
+      <p>
+        <strong>Usually harmless:</strong> that machine has not been opened since encryption was
+        turned on. Opening it there and entering the passphrase encrypts it by itself, which is the
+        safer fix.
+      </p>
+      <p class="warn-text">
+        <strong>The risk:</strong> anyone able to write to your storage could have put it there, and
+        its entries could be made up. Overriding adds its entries to your history as they are, and
+        encrypts it in place, so it is trusted from then on.
+      </p>
+      <p>Override only if you recognize this machine and expect it to have history here.</p>
+      {#if overrideError}<p class="error">{overrideError}</p>{/if}
+      <div class="actions">
+        <button disabled={overrideBusy} onclick={override}>
+          {overrideBusy ? "Overriding…" : "I recognize it: override"}
+        </button>
+        <button class="bare" onclick={() => (overriding = null)}>Cancel</button>
+      </div>
+    </div>
+  </Modal>
+{/if}
 {#if error}<p class="error">{error}</p>{/if}
 
 {#if loading}
@@ -205,6 +274,15 @@
 <RestorePoints onrestored={onchanged} />
 
 <style>
+  .untrusted {
+    display: flex;
+    gap: 0.8rem;
+    align-items: baseline;
+    justify-content: space-between;
+  }
+  .untrusted button {
+    flex: none;
+  }
   .head {
     display: flex;
     align-items: center;

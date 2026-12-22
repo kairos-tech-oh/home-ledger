@@ -647,6 +647,8 @@ export interface LedgerView {
 export interface HistoryView {
   entries: HistoryEntry[];
   problems: string[];
+  /** Machines whose history was left out: plain while encryption is on. */
+  untrusted: { install: string; machine: string }[];
   shared: boolean;
 }
 
@@ -1046,6 +1048,8 @@ export const restore = {
 export const ledger = {
   read: () => invoke<LedgerView>("ledger"),
   history: () => invoke<HistoryView>("history"),
+  /** Reads one machine's plain history as it is and encrypts it in place. */
+  historyTrust: (install: string) => invoke<number>("history_trust", { install }),
   bucketDetail: (id: string) =>
     invoke<BucketDetail>("bucket_detail", {
       id,

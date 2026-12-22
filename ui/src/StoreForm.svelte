@@ -199,7 +199,9 @@
     </label>
     <p class="note">
       Kept in this computer's keychain, never in a settings file. The app needs
-      permission to read and write this one object, and nothing else.
+      permission to read and write this one object and the history beside it;
+      to list and put back earlier copies, also <code>s3:ListBucketVersions</code>
+      and <code>s3:GetObjectVersion</code> (see docs/STORAGE.md).
     </p>
     {/if}
   {:else}

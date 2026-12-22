@@ -387,3 +387,62 @@ async fn an_earlier_copy_can_be_put_back_and_none_is_left_readable_once_encrypte
         .await
         .unwrap();
 }
+
+#[tokio::test]
+async fn another_machines_plain_history_is_named_and_can_be_overridden_on_purpose() {
+    let root = tempfile::tempdir().unwrap();
+    let ledger = shared(root.path());
+    let desk = machine(root.path(), "desk", &ledger);
+    let laptop = machine(root.path(), "laptop", &ledger);
+    add_type(&desk, "Vacation fund").await;
+    add_type(&laptop, "Gifts").await;
+    let (primary, install) = laptop.primary_and_install().await;
+    crate::audit::share(
+        primary,
+        install.clone(),
+        laptop.places.data_dir.clone(),
+        laptop.vault.clone(),
+    )
+    .await;
+    enable(&desk, PASSPHRASE.into(), QUICK).await.unwrap();
+
+    // Left out, and named by machine and install, not believed.
+    let view = crate::views::history(&desk).await.unwrap();
+    assert_eq!(
+        view.untrusted,
+        [crate::audit::Untrusted {
+            install: install.clone(),
+            machine: "laptop".into()
+        }]
+    );
+    assert!(
+        !serde_json::to_string(&view.entries)
+            .unwrap()
+            .contains("Gifts")
+    );
+
+    // Overridden on purpose: read as it is, encrypted in place, then read like
+    // any other machine's.
+    let held = crate::views::history_trust(&desk, install.clone())
+        .await
+        .unwrap();
+    assert!(held > 0);
+    let published = ledger
+        .parent()
+        .unwrap()
+        .join("history")
+        .join(format!("{install}.json"));
+    assert!(is_sealed(&bytes(&published)));
+    let view = crate::views::history(&desk).await.unwrap();
+    assert!(view.untrusted.is_empty());
+    assert!(
+        serde_json::to_string(&view.entries)
+            .unwrap()
+            .contains("Gifts")
+    );
+    assert!(
+        crate::views::history_trust(&desk, "../x".into())
+            .await
+            .is_err()
+    );
+}

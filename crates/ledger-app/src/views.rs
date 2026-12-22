@@ -932,6 +932,22 @@ pub async fn history(state: &AppState) -> Answer<HistoryView> {
     Ok(history_of(state).await)
 }
 
+/// Overrides the refusal of one machine's plain history, after the person
+/// was told the risk: it is read as it is and encrypted in place. Returns how
+/// many entries it held.
+pub async fn history_trust(state: &AppState, install: String) -> Answer<usize> {
+    state.not_in_demo("override a machine's history")?;
+    if !ledger_store::shelf_name_ok(&install) {
+        return Err(crate::CommandError::Message(
+            "that is not a machine's id".into(),
+        ));
+    }
+    let (primary, _) = state.primary_and_install().await;
+    crate::audit::trust(primary.as_ref(), &install)
+        .await
+        .map_err(|e| crate::CommandError::Message(format!("Could not override it: {e}")))
+}
+
 /// Every machine's history, oldest first, made up to match in demo mode.
 async fn gathered(state: &AppState) -> crate::audit::Gathered {
     let local = state.audit().read().await;
@@ -961,6 +977,7 @@ pub async fn history_of(state: &AppState) -> HistoryView {
 
     HistoryView {
         problems: gathered.problems,
+        untrusted: gathered.untrusted,
         shared: gathered.shared,
         entries: gathered
             .entries
@@ -994,6 +1011,9 @@ pub async fn history_of(state: &AppState) -> HistoryView {
 pub struct HistoryView {
     pub entries: Vec<HistoryEntry>,
     pub problems: Vec<String>,
+    /// Machines whose history was left out because it is not encrypted while
+    /// encryption is on; each can be overridden with [`history_trust`].
+    pub untrusted: Vec<crate::audit::Untrusted>,
     pub shared: bool,
 }
 

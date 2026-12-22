@@ -206,6 +206,13 @@ pub trait Store: Send + Sync {
         None
     }
 
+    /// The copy as it is, without the trust an encrypted store insists on:
+    /// a plain copy is returned rather than refused. Only for a copy the
+    /// person has chosen to look at or override, never for the ledger.
+    async fn load_untrusted(&self) -> Result<Option<Snapshot>, StoreError> {
+        self.load().await
+    }
+
     /// Earlier copies this store kept, newest first: S3 object versions,
     /// Drive revisions, a file store's own last saves. Empty when it keeps
     /// none.

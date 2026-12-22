@@ -649,6 +649,17 @@ impl Store for Sealed {
     async fn versions(&self) -> Result<Vec<Saved>, StoreError> {
         self.inner.versions().await
     }
+    /// Sealed copies open as usual; a plain one comes back as it is, for the
+    /// caller that asked for exactly that.
+    async fn load_untrusted(&self) -> Result<Option<Snapshot>, StoreError> {
+        match self.inner.load().await? {
+            Some(s) if is_sealed(&s.body) => Ok(Some(Snapshot {
+                body: self.vault.open(&s.body)?,
+                version: s.version,
+            })),
+            other => Ok(other),
+        }
+    }
     /// Opened like the current copy: with encryption on, an earlier copy
     /// that is not sealed is refused, whoever left it there.
     async fn load_version(&self, id: &str) -> Result<Option<Vec<u8>>, StoreError> {

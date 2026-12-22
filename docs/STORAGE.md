@@ -312,6 +312,34 @@ because those were made against the ledger it replaces.
 | Google Drive | The file's revisions, which Drive keeps for about 30 days |
 | NAS / network share | None of its own; the share's own snapshots, if it has them |
 
+**S3 permissions.** Listing an object's versions and reading one are
+permissions of their own, separate from reading and writing the ledger. A
+policy for a ledger at `ledger/ledger.json` in `my-bucket`, with its history
+and snapshots beside it:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": ["s3:GetObject", "s3:PutObject", "s3:GetObjectVersion"],
+      "Resource": "arn:aws:s3:::my-bucket/ledger/*"
+    },
+    {
+      "Effect": "Allow",
+      "Action": ["s3:ListBucket", "s3:ListBucketVersions"],
+      "Resource": "arn:aws:s3:::my-bucket",
+      "Condition": { "StringLike": { "s3:prefix": ["ledger/*"] } }
+    }
+  ]
+}
+```
+
+Without `s3:ListBucketVersions` the History page says S3 refused the listing;
+without `s3:GetObjectVersion` a listed copy cannot be read to put back.
+Versioning itself is turned on in the bucket's properties.
+
 With encryption on, a copy that is not sealed is refused like any other plain
 copy, and a store on this computer removes the readable copies it kept as soon
 as it saves an encrypted ledger, so turning encryption on leaves nothing
