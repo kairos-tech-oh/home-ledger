@@ -133,6 +133,14 @@ enum Command {
         #[command(subcommand)]
         action: Option<StatementAction>,
     },
+    #[command(
+        alias = "draw",
+        about = "Planned draws under each budget line; also add, change and delete them"
+    )]
+    Draws {
+        #[command(subcommand)]
+        action: Option<DrawAction>,
+    },
     /// What the card statements itemise for a period.
     Spending {
         /// 1m, 3m, 6m, 1y, all, or custom with --from and --to.
@@ -330,6 +338,75 @@ enum BucketAction {
 }
 
 #[derive(Subcommand)]
+enum DrawAction {
+    #[command(about = "The planned draws under one budget line")]
+    Show { line: String },
+    #[command(about = "Add a bill, premium or subscription under a budget line")]
+    Add {
+        line: String,
+        name: String,
+        amount: String,
+        #[arg(long, help = "When it is next due, as YYYY-MM-DD")]
+        due: String,
+        #[command(flatten)]
+        schedule: DrawSchedule,
+    },
+    #[command(about = "Change a planned draw; anything left out stays as it is")]
+    Set {
+        line: String,
+        draw: String,
+        #[arg(long)]
+        name: Option<String>,
+        #[arg(long)]
+        amount: Option<String>,
+        #[arg(long, help = "When it is next due, as YYYY-MM-DD")]
+        due: Option<String>,
+        #[command(flatten)]
+        schedule: DrawSchedule,
+    },
+    #[command(about = "Delete a planned draw")]
+    Delete { line: String, draw: String },
+}
+
+#[derive(clap::Args)]
+struct DrawSchedule {
+    #[arg(long, value_parser = ["weekly", "biweekly", "monthly", "quarterly", "every6months", "yearly"],
+          conflicts_with = "once", help = "How often it repeats; monthly when added without --once")]
+    every: Option<String>,
+    #[arg(long, help = "It falls due once and does not repeat")]
+    once: bool,
+    #[arg(long, help = "The last date it can fall on, as YYYY-MM-DD, or none")]
+    until: Option<String>,
+    #[arg(
+        long,
+        help = "The account it is paid from, or none; a new one takes the line's"
+    )]
+    from: Option<String>,
+    #[arg(long)]
+    note: Option<String>,
+}
+
+impl DrawSchedule {
+    fn fields<'a>(
+        &'a self,
+        name: Option<&'a str>,
+        amount: Option<&'a str>,
+        due: Option<&'a str>,
+    ) -> write::DrawFields<'a> {
+        write::DrawFields {
+            name,
+            amount,
+            due,
+            every: self.every.as_deref(),
+            once: self.once,
+            until: self.until.as_deref(),
+            from: self.from.as_deref(),
+            note: self.note.as_deref(),
+        }
+    }
+}
+
+#[derive(Subcommand)]
 enum StatementAction {
     /// One statement, by id or by card, with its charges.
     Show { statement: String },
@@ -513,6 +590,41 @@ async fn run(cli: Cli) -> Outcome {
         Command::Goals => read::goals(&s).await,
         Command::Holdings => read::holdings(&s).await,
         Command::Retirement => read::retirement(&s).await,
+        Command::Draws { action } => match action {
+            None => read::draws(&s, None).await,
+            Some(DrawAction::Show { line }) => read::draws(&s, Some(&line)).await,
+            Some(DrawAction::Add {
+                line,
+                name,
+                amount,
+                due,
+                schedule,
+            }) => {
+                write::draw_add(
+                    &s,
+                    &line,
+                    schedule.fields(Some(&name), Some(&amount), Some(&due)),
+                )
+                .await
+            }
+            Some(DrawAction::Set {
+                line,
+                draw,
+                name,
+                amount,
+                due,
+                schedule,
+            }) => {
+                write::draw_set(
+                    &s,
+                    &line,
+                    &draw,
+                    schedule.fields(name.as_deref(), amount.as_deref(), due.as_deref()),
+                )
+                .await
+            }
+            Some(DrawAction::Delete { line, draw }) => write::draw_delete(&s, &line, &draw).await,
+        },
         Command::Statements { action } => match action {
             None => read::statements(&s, None).await,
             Some(StatementAction::Show { statement }) => {

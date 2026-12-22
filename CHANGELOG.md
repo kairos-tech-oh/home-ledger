@@ -10,6 +10,20 @@ described here but have no tags of their own.
 
 ## [Unreleased]
 
+## [0.5.6] - 2026-12-21
+
+### Added
+- **Planned draws.** The bills, premiums and subscriptions a budget line pays
+  for can now be added, changed and deleted in the app: **Draws** on any line
+  in the Budget tab. Each has an amount, a due date, and either one date or a
+  repeat (weekly to yearly) with an optional end. Plans → Planning takes each
+  one out of the bucket its line feeds when it falls due, as it already did
+  for draws made in the plugin. Also `hl draws` and `hl draw add|set|delete`.
+
+### Changed
+- **American spelling on screen.** Settings → Appearance says Colors, and the
+  theme editor, sponsor themes and other messages follow.
+
 ## [0.5.5] - 2026-12-21
 
 ### Changed

@@ -3,6 +3,7 @@
 use crate::out::{Failure, Outcome, Table, maybe_money, money, show};
 use crate::session::{Session, find};
 use ledger_app::views::LedgerView;
+use serde_json::{Value, json};
 
 pub async fn summary(s: &Session) -> Outcome {
     let o = ledger_app::commands::overview(&s.state)
@@ -145,6 +146,52 @@ pub async fn budget(s: &Session) -> Outcome {
                 b.bucket_name.clone(),
                 b.account_name.clone(),
             ]);
+        }
+        t.print();
+    })
+}
+
+pub async fn draws(s: &Session, line: Option<&str>) -> Outcome {
+    let v = s.view().await?;
+    let lines: Vec<&ledger_app::views::BudgetView> = match line {
+        Some(wanted) => vec![find(
+            &v.budget,
+            wanted,
+            "budget line",
+            |b| &b.id,
+            |b| &b.name,
+        )?],
+        None => v.budget.iter().filter(|b| !b.planned.is_empty()).collect(),
+    };
+    let rows: Vec<Value> = lines
+        .iter()
+        .flat_map(|b| {
+            b.planned.iter().map(move |d| {
+                let mut row = serde_json::to_value(d).unwrap_or_default();
+                row["budgetId"] = json!(b.id);
+                row["budgetLine"] = json!(b.name);
+                row
+            })
+        })
+        .collect();
+    show(s.json, &rows, |_| {
+        let mut t =
+            Table::new(&["Line", "Draw", "Amount", "A month", "When", "From"]).figures(&[2, 3]);
+        for b in &lines {
+            for d in &b.planned {
+                t.row(vec![
+                    b.name.clone(),
+                    d.name.clone(),
+                    money(&d.amount),
+                    if d.recurring {
+                        money(&d.monthly)
+                    } else {
+                        "—".into()
+                    },
+                    d.schedule.clone(),
+                    d.account_name.clone(),
+                ]);
+            }
         }
         t.print();
     })

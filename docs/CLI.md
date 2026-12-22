@@ -96,6 +96,7 @@ next release's package over it.
 | `hl budget` · `hl income` · `hl goals` · `hl holdings` · `hl retirement` | As the app's screens |
 | `hl statements` · `hl statements show <id or card>` | Card statements, or one with its charges and shortfalls |
 | `hl spending [--period 1m\|3m\|6m\|1y\|all\|custom] [--status all\|open\|settled] [--from D --to D]` | The Spending report |
+| `hl draws` · `hl draws show <line>` | Planned draws: every line's, or one line's, with what each comes to a month |
 | `hl plan [--to 1y\|6m\|90d\|2027-06-01]` | Every bucket projected forward |
 | `hl history [--since 7d] [--by "Laptop"] [--client cli]` | The change history, filtered |
 | `hl export [--format json\|csv] [collection]` | The whole ledger, decrypted, or one collection as CSV |
@@ -111,6 +112,9 @@ next release's package over it.
 | `hl bucket set <bucket> <amount>` · `hl bucket move <bucket> <amount> --to <bucket>` | Sets a bucket's cash; moves between buckets, and between their accounts when they differ |
 | `hl bucket delete <bucket>` | Deletes an empty bucket; one with money in it, or with charges on an open statement, is refused |
 | `hl payday <earner> [--undo]` | One paycheck's worth into every bucket that earner funds, and into each bucket's account, as the transfer into savings |
+| `hl draw add <line> <name> <amount> --due D [--every monthly\|weekly\|biweekly\|quarterly\|every6months\|yearly \| --once] [--until D] [--from A] [--note "…"]` | Adds a bill, premium or subscription under a budget line; monthly unless `--every` or `--once` says otherwise, paid from the line's account unless `--from` names another |
+| `hl draw set <line> <draw> [--name N] [--amount N] [--due D] [--every …\|--once] [--until D\|none] [--from A\|none] [--note "…"]` | Changes a planned draw; anything left out stays as it is |
+| `hl draw delete <line> <draw>` | Deletes a planned draw |
 | `hl statement new --card C --balance N --date D [--spend-source A] [--no-account-moves]` | Starts a statement, taking its spending account from the card's last one when not given; bucket money leaves each bucket's own account |
 | `hl statement import <statement> <file.csv> [--member All] [--bucket B]` | Adds the purchases from a bank export; payments and charges already there are left out |
 | `hl statement import <statement> --from-bank [--member All] [--bucket B]` | Fetches the card's charges from its bank and adds the ones in the statement's dates, each to the bucket its merchant went to last |

@@ -115,6 +115,9 @@ red is money owed, a pill's colour is its category.
 - **Goals** — a target and the bucket behind it; progress follows the bucket.
 - **Planning** — every bucket carried forward to a date: budget in, planned
   draws out, against its target.
+- **Planned draws** — **Draws** on a budget line adds, changes and deletes
+  the bills, premiums and subscriptions it pays for, one-time or repeating,
+  with `draw-set` and `draw-delete` ops; `hl draw` does the same.
 - **Spending** — what the card statements itemise for a period and status,
   broken down by person, item, month, card and bucket, and what settling took
   out of the buckets. Family names are kept per machine and offered on a
@@ -138,9 +141,6 @@ Holdings, retirement plans and statements are writable as of 2026-09-22 (every
 `check-helper.py` and `check-credit.py` case for them is a Rust test). Still
 missing from the writer:
 
-- **Planned draws have no editor.** The Budget tab counts them and Planning
-  reads them, but adding or changing one still needs the plugin
-  (`ExpenseEditor.qml`).
 - **The new forms have not been clicked through.** They pass `svelte-check` and
   the launch-time top-up was exercised end to end against a throwaway local
   store, but no form has been submitted in the running app.
