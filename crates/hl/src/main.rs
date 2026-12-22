@@ -228,6 +228,11 @@ enum Command {
         /// or come comma separated from HL_SERVE_ALLOW.
         #[arg(long, env = "HL_SERVE_ALLOW", value_delimiter = ',', required = true)]
         allow: Vec<String>,
+        /// Another name this server is reached by, besides 127.0.0.1, localhost
+        /// and tailnet names under .ts.net. May repeat, or come comma separated
+        /// from HL_SERVE_HOST.
+        #[arg(long, env = "HL_SERVE_HOST", value_delimiter = ',')]
+        host: Vec<String>,
     },
     /// For the Windows installer: put a folder on the user's PATH, or take it
     /// off, keeping every other entry exactly as it was.
@@ -473,8 +478,8 @@ fn main() -> ExitCode {
     }
 
     // The server opens no ledger itself: each command it runs is its own hl.
-    if let Command::Serve { port, allow } = &cli.command {
-        return serve::run(*port, allow);
+    if let Command::Serve { port, allow, host } = &cli.command {
+        return serve::run(*port, allow, host);
     }
 
     // The plugin-history import runs its own runtime, so it starts before ours.

@@ -1,6 +1,10 @@
 # Settings for hl-serve@.service.
 #
-# The Tailscale logins hl serve answers, comma separated. Nobody until set.
+# The Tailscale logins hl serve answers, comma separated. Until one is set,
+# hl serve refuses to start.
 HL_SERVE_ALLOW=
 # The port on this machine that `tailscale serve` forwards to.
 HL_SERVE_PORT=8787
+# Other names the server is reached by, besides 127.0.0.1, localhost and
+# tailnet names under .ts.net. Usually left empty.
+HL_SERVE_HOST=

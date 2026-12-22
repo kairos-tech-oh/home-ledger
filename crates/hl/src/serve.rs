@@ -7,33 +7,85 @@
 //! sends a custom header after asking first, which this never answers, so a
 //! page on another site cannot run a command from the phone's browser.
 //!
+//! Anything able to reach this machine's loopback address can send those
+//! headers itself, so two more checks stand in front of them: the request
+//! must name this server as its `Host` (a page that has rebound its own name
+//! to 127.0.0.1 names itself), and an empty login is never one of the
+//! allowed ones.
+//!
 //! Each command runs as its own `hl`, exactly as typed in a terminal, so its
-//! figures, rules and history are the command line's own. Setting up the
-//! machine, keys and anything that reads a file here are refused: they are
-//! for a terminal on the machine itself.
+//! figures, rules and history are the command line's own. Only the commands
+//! listed here are answered: setting up the machine, keys and anything that
+//! reads a file here are for a terminal on the machine itself, and so is any
+//! command added later until it is listed.
 
+use std::io::Read as _;
 use std::process::{Command, ExitCode, Stdio};
 
 const PAGE: &str = include_str!("serve.html");
 
-/// Top-level commands that only make sense at the machine's own terminal.
-const REFUSED: &[&str] = &[
-    "init",
-    "name",
-    "unlock",
-    "lock",
-    "alias",
-    "install-path",
-    "import",
-    "import-history",
-    "apply",
-    "serve",
+/// The longest command line accepted. A typed one is a few dozen bytes.
+const MAX_BODY: u64 = 16 * 1024;
+
+/// Top-level commands answered over the network, with their aliases. Each
+/// reads the ledger or makes an ordinary edit through its rules.
+const ALLOWED: &[&str] = &[
+    "help",
+    "status",
+    "sync",
+    "summary",
+    "accounts",
+    "account",
+    "buckets",
+    "bucket",
+    "budget",
+    "income",
+    "goals",
+    "holdings",
+    "retirement",
+    "statements",
+    "statement",
+    "draws",
+    "draw",
+    "spending",
+    "plan",
+    "history",
+    "export",
+    "payday",
+    "trade",
+    "prices",
+    "snapshot",
+    "bank",
 ];
 
-/// `hl bank` actions that ask for secrets or open a browser.
-const REFUSED_BANK: &[&str] = &["keys", "connect", "disconnect"];
+/// `hl bank` actions answered: not those that ask for secrets, open a
+/// browser or end a connection.
+const ALLOWED_BANK: &[&str] = &["link", "fetch", "balances"];
 
-pub fn run(port: u16, allow: &[String]) -> ExitCode {
+/// The logins to answer: blank entries, as an empty `HL_SERVE_ALLOW=` or a
+/// trailing comma give, are dropped, since a blank login would answer a
+/// request that names nobody.
+pub fn logins(allow: &[String]) -> Vec<String> {
+    allow
+        .iter()
+        .map(|a| a.trim().to_string())
+        .filter(|a| !a.is_empty())
+        .collect()
+}
+
+pub fn run(port: u16, allow: &[String], hosts: &[String]) -> ExitCode {
+    let allow = logins(allow);
+    if allow.is_empty() {
+        eprintln!(
+            "hl serve: no Tailscale login to answer; give one with --allow or HL_SERVE_ALLOW"
+        );
+        return ExitCode::from(2);
+    }
+    let hosts: Vec<String> = hosts
+        .iter()
+        .map(|h| h.trim().to_ascii_lowercase())
+        .filter(|h| !h.is_empty())
+        .collect();
     let server = match tiny_http::Server::http(("127.0.0.1", port)) {
         Ok(s) => s,
         Err(e) => {
@@ -54,7 +106,7 @@ pub fn run(port: u16, allow: &[String]) -> ExitCode {
     );
 
     for mut request in server.incoming_requests() {
-        let answer = answer(&mut request, &exe, allow);
+        let answer = answer(&mut request, &exe, &allow, port, &hosts);
         let _ = request.respond(answer);
     }
     ExitCode::SUCCESS
@@ -62,9 +114,18 @@ pub fn run(port: u16, allow: &[String]) -> ExitCode {
 
 type Reply = tiny_http::Response<std::io::Cursor<Vec<u8>>>;
 
-fn answer(request: &mut tiny_http::Request, exe: &std::path::Path, allow: &[String]) -> Reply {
+fn answer(
+    request: &mut tiny_http::Request,
+    exe: &std::path::Path,
+    allow: &[String],
+    port: u16,
+    hosts: &[String],
+) -> Reply {
     use tiny_http::Method;
     let path = request.url().split('?').next().unwrap_or("").to_string();
+    if !host_ok(header(request, "Host"), port, hosts) {
+        return text(421, "this server does not answer for that host");
+    }
     match (request.method(), path.as_str()) {
         (Method::Get, "/healthz") => text(200, "ok"),
         (Method::Get, "/") => {
@@ -80,9 +141,19 @@ fn answer(request: &mut tiny_http::Request, exe: &std::path::Path, allow: &[Stri
             if header(request, "X-Home-Ledger").is_none() {
                 return text(403, "missing the X-Home-Ledger header");
             }
+            if request.body_length().is_some_and(|n| n as u64 > MAX_BODY) {
+                return text(413, "that command is too long");
+            }
             let mut body = String::new();
-            if std::io::Read::read_to_string(&mut request.as_reader(), &mut body).is_err() {
+            let read = request
+                .as_reader()
+                .take(MAX_BODY + 1)
+                .read_to_string(&mut body);
+            if read.is_err() {
                 return text(400, "the command must be text");
+            }
+            if body.len() as u64 > MAX_BODY {
+                return text(413, "that command is too long");
             }
             let json = header(request, "Accept").is_some_and(|a| a.contains("application/json"));
             let args = match words(&body).and_then(|a| allowed(a).map_err(String::from)) {
@@ -106,10 +177,44 @@ fn answer(request: &mut tiny_http::Request, exe: &std::path::Path, allow: &[Stri
     }
 }
 
-/// The tailnet login asking, when it is one of the allowed ones.
+/// Whether the request names this server: the loopback address it listens
+/// on, a tailnet name under `.ts.net` as `tailscale serve` passes on, or a
+/// name given with `--host`. A web page that has pointed its own name at
+/// 127.0.0.1 sends that name, and is refused here.
+pub fn host_ok(host: Option<&str>, port: u16, extra: &[String]) -> bool {
+    let Some(host) = host.map(|h| h.trim().to_ascii_lowercase()) else {
+        return false;
+    };
+    // Split off the port, minding an IPv6 literal's own colons: [::1]:8787.
+    let (name, given) = match host.rsplit_once(':') {
+        Some((name, p)) if !p.contains(']') => (name, Some(p)),
+        _ => (host.as_str(), None),
+    };
+    if matches!(name, "127.0.0.1" | "localhost" | "[::1]") {
+        // Loopback only on this server's own port: a page served on another
+        // local port is a different origin, not this server.
+        return given == Some(port.to_string().as_str());
+    }
+    let tailnet = name.len() > ".ts.net".len()
+        && name.ends_with(".ts.net")
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'.');
+    tailnet || extra.iter().any(|h| h == name)
+}
+
+/// The tailnet login asking, when it is one of the allowed ones. A blank
+/// login is never allowed, whatever the list holds.
 fn who(request: &tiny_http::Request, allow: &[String]) -> Result<(), Reply> {
-    match header(request, "Tailscale-User-Login") {
-        Some(login) if allow.iter().any(|a| a.eq_ignore_ascii_case(login.trim())) => Ok(()),
+    match header(request, "Tailscale-User-Login").map(str::trim) {
+        Some("") => Err(text(403, "this login is not allowed")),
+        Some(login)
+            if allow
+                .iter()
+                .any(|a| !a.is_empty() && a.eq_ignore_ascii_case(login)) =>
+        {
+            Ok(())
+        }
         Some(_) => Err(text(403, "this login is not allowed")),
         None => Err(text(403, "reach this through `tailscale serve`")),
     }
@@ -210,24 +315,34 @@ pub fn words(line: &str) -> Result<Vec<String>, String> {
     Ok(words)
 }
 
-/// The words, unless they name a command that is refused over the network.
+/// The words, when they name a command answered over the network.
 pub fn allowed(words: Vec<String>) -> Result<Vec<String>, &'static str> {
-    // The global options can come first; --via takes a value.
+    const ELSEWHERE: &str = "that is for a terminal on the machine itself";
+    // The global options can come first; --via takes a value. Anything after
+    // `--` is positional to clap, so it is to this too.
     let mut positional = Vec::new();
     let mut rest = words.iter();
+    let mut options_done = false;
     while let Some(w) = rest.next() {
-        if w == "--via" {
+        if options_done {
+            positional.push(w.as_str());
+        } else if w == "--" {
+            options_done = true;
+        } else if w == "--via" {
             rest.next();
         } else if !w.starts_with('-') {
             positional.push(w.as_str());
         }
     }
     match positional.as_slice() {
-        [first, ..] if REFUSED.contains(first) => {
-            Err("that is for a terminal on the machine itself")
-        }
-        ["bank", action, ..] if REFUSED_BANK.contains(action) => {
-            Err("that is for a terminal on the machine itself")
+        // `hl --help`, `hl --version`, or only flags: clap answers those.
+        [] => Ok(words),
+        [first, ..] if !ALLOWED.contains(first) => Err(ELSEWHERE),
+        ["bank", action, ..] if !ALLOWED_BANK.contains(action) => Err(ELSEWHERE),
+        // A statement import reads a file named on this machine unless it
+        // fetches from the bank; clap refuses a file alongside --from-bank.
+        ["statement" | "statements", "import", ..] if !words.iter().any(|w| w == "--from-bank") => {
+            Err("over the network, a statement imports only --from-bank")
         }
         _ => Ok(words),
     }
@@ -282,6 +397,79 @@ mod tests {
     }
 
     #[test]
+    fn refuses_any_command_not_listed_including_ones_added_later() {
+        for line in [
+            "install-path add C:/x",
+            "frobnicate",
+            "-- init --name x",
+            "--json -- unlock",
+            "bank forget",
+        ] {
+            assert!(allowed(w(line)).is_err(), "{line}");
+        }
+    }
+
+    #[test]
+    fn a_statement_import_over_the_network_comes_only_from_the_bank() {
+        for line in [
+            "statement import Sapphire /home/alex/.aws/credentials",
+            "statements import Sapphire C:/Users/alex/notes.csv --member Alex",
+            r"--via x statement import Sapphire \\host\share\x.csv",
+        ] {
+            assert!(allowed(w(line)).is_err(), "{line}");
+        }
+        assert!(allowed(w("statement import Sapphire --from-bank")).is_ok());
+        assert!(
+            allowed(w(
+                "statement import Sapphire --from-bank --bucket Groceries"
+            ))
+            .is_ok()
+        );
+    }
+
+    #[test]
+    fn a_blank_login_is_never_one_to_answer() {
+        // What an empty HL_SERVE_ALLOW= or a trailing comma turns into.
+        assert!(logins(&["".into()]).is_empty());
+        assert!(logins(&[" ".into(), "".into()]).is_empty());
+        assert_eq!(
+            logins(&["alex@example.com".into(), "".into()]),
+            ["alex@example.com"]
+        );
+    }
+
+    #[test]
+    fn only_this_server_s_own_names_are_answered() {
+        let none: [String; 0] = [];
+        for host in [
+            "127.0.0.1:8787",
+            "localhost:8787",
+            "[::1]:8787",
+            "desk.tail1234.ts.net",
+            "DESK.tail1234.ts.net:443",
+        ] {
+            assert!(host_ok(Some(host), 8787, &none), "{host}");
+        }
+        for host in [
+            "evil.example",
+            "evil.example:8787",
+            "127.0.0.1",
+            "127.0.0.1:5173",
+            "localhost",
+            ".ts.net",
+            "ts.net.evil.example",
+            "desk.ts.net.evil.example:8787",
+            "",
+        ] {
+            assert!(!host_ok(Some(host), 8787, &none), "{host}");
+        }
+        assert!(!host_ok(None, 8787, &none));
+        let extra = ["ledger.home.arpa".to_string()];
+        assert!(host_ok(Some("ledger.home.arpa"), 8787, &extra));
+        assert!(host_ok(Some("ledger.home.arpa:8443"), 8787, &extra));
+    }
+
+    #[test]
     fn passes_everything_else() {
         for line in [
             "summary",
@@ -291,8 +479,11 @@ mod tests {
             "statement settle Sapphire",
             "bank",
             "bank fetch",
+            "bank link 1234 Checking",
             "payday Alex --dry-run",
             "help",
+            "--help",
+            "--version",
         ] {
             assert!(allowed(w(line)).is_ok(), "{line}");
         }
