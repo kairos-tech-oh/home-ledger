@@ -10,6 +10,21 @@ described here but have no tags of their own.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-22
+
+A hardening and patching release. Updating is recommended for everyone.
+
+### Security
+- **Hardening across the app, the `hl` command line and the release
+  process**, including stricter handling of stored data, safer limits on
+  amounts, and tighter file permissions on Linux and macOS.
+- **Dependencies updated** to versions that include upstream security fixes.
+
+### Changed
+- **`hl serve` needs at least one login before it starts.** Set
+  `HL_SERVE_ALLOW` (or `--allow`) first. It now answers a narrower set of
+  commands; [docs/CLI.md](docs/CLI.md#from-a-phone) lists them.
+
 ## [0.5.7] - 2026-12-21
 
 ### Added
