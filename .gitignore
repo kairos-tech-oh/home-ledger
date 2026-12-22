@@ -7,3 +7,6 @@ src-tauri/gen
 *.log
 # Built hl, staged for the bundler by tools/release/stage-hl.mjs
 src-tauri/binaries
+
+# Screenshots e2e takes of a failed test
+e2e/screenshots/
