@@ -86,7 +86,7 @@ share would have proposed wiping the ledger.
 ### The screens
 
 Thirteen tabs: Dashboard, Accounts, Holdings, Retirement, Income, Budget,
-Savings, Reconcile, Spending, Goals, Planning, History, Storage. Each
+Buckets, Reconcile, Spending, Goals, Planning, History, Storage. Each
 list-shaped tab toggles between cards and a table.
 Colour means something and only that: a name is white, green is money held,
 red is money owed, a pill's colour is its category.

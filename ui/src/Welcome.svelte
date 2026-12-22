@@ -182,7 +182,7 @@
         — accounts that top themselves up each month
       </li>
       <li>
-        <button class="bare" onclick={() => onfinish("savings")}>Savings</button>
+        <button class="bare" onclick={() => onfinish("savings")}>Buckets</button>
         — targets for the buckets you made
       </li>
       <li>

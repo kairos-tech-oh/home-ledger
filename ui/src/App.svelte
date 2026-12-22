@@ -46,7 +46,7 @@
         ["accounts", "Accounts"],
         ["holdings", "Holdings"],
         ["retirement", "Retirement"],
-        ["savings", "Savings"],
+        ["savings", "Buckets"],
       ],
     },
     {

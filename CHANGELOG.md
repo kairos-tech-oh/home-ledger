@@ -10,6 +10,15 @@ described here but have no tags of their own.
 
 ## [Unreleased]
 
+### Changed
+- **Savings is now Buckets.** The tab is named for what it holds: buckets can
+  divide a checking account as well as savings.
+
+### Fixed
+- **The last row of a CSV import can be unchecked.** The list leaves room
+  below its last row, so the scrollbar no longer covers that checkbox, and
+  clicking anywhere on a row now checks or unchecks it.
+
 ## [0.5.6] - 2026-12-21
 
 ### Added
