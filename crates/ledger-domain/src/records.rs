@@ -292,7 +292,7 @@ impl BudgetItem {
     pub fn share_of(&self, income: &[IncomeStream]) -> Option<Money> {
         let percent = self.percent?;
         Some(Money::new(
-            self.income_basis(income).inner() * percent.inner()
+            crate::money::product(self.income_basis(income).inner(), percent.inner())
                 / rust_decimal::Decimal::ONE_HUNDRED,
         ))
     }

@@ -693,14 +693,17 @@ impl Writer {
             else {
                 continue;
             };
-            let was = Money::new(
-                holding.price.unwrap_or(holding.avg_cost).inner() * holding.quantity.inner(),
-            );
+            let was = Money::new(ledger_domain::money::product(
+                holding.price.unwrap_or(holding.avg_cost).inner(),
+                holding.quantity.inner(),
+            ));
             holding.price = Some(Money::price(found.price.inner()));
             holding.price_at = now_iso();
             holding.price_stale = false;
-            let now =
-                Money::new(holding.price.unwrap_or_default().inner() * holding.quantity.inner());
+            let now = Money::new(ledger_domain::money::product(
+                holding.price.unwrap_or_default().inner(),
+                holding.quantity.inner(),
+            ));
             done += 1;
             if was != now && changes.len() < caps::CHANGES {
                 changes.push(AuditChange {

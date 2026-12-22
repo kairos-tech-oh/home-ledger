@@ -465,7 +465,10 @@ fn accounts_of(doc: &Ledger) -> Vec<AccountView> {
                 .iter()
                 .map(|h| {
                     let price = h.price.unwrap_or(h.avg_cost);
-                    Money::new(price.inner() * h.quantity.inner())
+                    Money::new(ledger_domain::money::product(
+                        price.inner(),
+                        h.quantity.inner(),
+                    ))
                 })
                 .sum();
             let debts: Money = account.debts.iter().map(|d| d.balance.abs()).sum();
@@ -703,7 +706,10 @@ fn holdings_of(doc: &Ledger) -> Vec<HoldingView> {
                         kind: trade.kind.clone(),
                         quantity: exact(trade.quantity),
                         price: exact(trade.price),
-                        total: amount(Money::new(trade.quantity.inner() * trade.price.inner())),
+                        total: amount(Money::new(ledger_domain::money::product(
+                            trade.quantity.inner(),
+                            trade.price.inner(),
+                        ))),
                         at: trade.at.clone(),
                         notes: trade.notes.clone(),
                     })

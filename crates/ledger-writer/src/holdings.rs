@@ -44,7 +44,8 @@ impl Writer {
         let (after, avg) = match side {
             Side::Buy => {
                 let after = Money::price(held.inner() + quantity.inner());
-                let basis = was_avg.inner() * held.inner() + quantity.inner() * price.inner();
+                let basis = ledger_domain::money::product(was_avg.inner(), held.inner())
+                    + ledger_domain::money::product(quantity.inner(), price.inner());
                 let avg = if after > Money::ZERO {
                     Money::price(basis / after.inner())
                 } else {
@@ -67,7 +68,10 @@ impl Writer {
 
         row.quantity = after;
         row.avg_cost = avg;
-        row.cost_basis = Some(Money::new(avg.inner() * after.inner()));
+        row.cost_basis = Some(Money::new(ledger_domain::money::product(
+            avg.inner(),
+            after.inner(),
+        )));
         row.trades.push(Trade {
             id: ledger_domain::text::new_id(),
             kind: match side {
@@ -105,7 +109,10 @@ impl Writer {
                 .into(),
                 subject: "holding".into(),
                 name: row.name.clone(),
-                amount: Some(Money::new(quantity.inner() * price.inner())),
+                amount: Some(Money::new(ledger_domain::money::product(
+                    quantity.inner(),
+                    price.inner(),
+                ))),
                 changes,
                 ..Default::default()
             },
@@ -175,6 +182,28 @@ mod tests {
 
     fn held<'a>(ledger: &'a Ledger, id: &str) -> &'a Holding {
         ledger.investments.iter().find(|h| h.id == id).unwrap()
+    }
+
+    #[test]
+    fn a_trade_too_large_for_decimal_is_capped_not_a_crash() {
+        // 1e15 shares at 1e14, each within the ceiling: the cost overflowed
+        // Decimal and the app aborted before anything was saved.
+        let mut ledger = Ledger::default();
+        let id = set(
+            &mut ledger,
+            "",
+            json!({ "name": "Trade Test", "quantity": 1, "costBasis": 10 }),
+        );
+        trade(
+            &mut ledger,
+            &id,
+            Side::Buy,
+            "1000000000000000",
+            "100000000000000",
+        )
+        .unwrap();
+        let h = held(&ledger, &id);
+        assert!(h.cost_basis.unwrap() <= Money::from(ledger_domain::money::MONEY_MAX));
     }
 
     // The cases below are check-helper.py's, with its inputs and answers.

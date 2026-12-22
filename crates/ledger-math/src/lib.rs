@@ -32,7 +32,7 @@ pub struct NetWorth {
 /// is rounded once at the end, not per holding.
 fn holding_value(holding: &Holding) -> Decimal {
     let price = holding.price.unwrap_or(holding.avg_cost);
-    price.inner() * holding.quantity.inner()
+    ledger_domain::money::product(price.inner(), holding.quantity.inner())
 }
 
 /// An account's gross worth: the cash typed on it plus everything it holds.
@@ -192,6 +192,25 @@ mod tests {
 
         // Cash plus 10 x 250.
         assert_eq!(net_worth(&ledger).assets, Money::from(3_500));
+    }
+
+    #[test]
+    fn a_holding_worth_more_than_decimal_can_hold_is_capped_not_a_crash() {
+        // Each within the money ceiling, their product past what Decimal
+        // holds: it overflowed and, with panic = abort, closed the app every
+        // time the ledger opened.
+        let mut ledger = Ledger::default();
+        let acct = account("investment", 0);
+        let id = acct.id.clone();
+        ledger.accounts.push(acct);
+        ledger
+            .investments
+            .push(holding(&id, 1_000_000_000_000_000, 100_000_000_000_000));
+        ledger
+            .investments
+            .push(holding(&id, 1_000_000_000_000_000, 100_000_000_000_000));
+        let worth = net_worth(&ledger);
+        assert_eq!(worth.assets, Money::from(ledger_domain::money::MONEY_MAX));
     }
 
     #[test]
@@ -1001,7 +1020,11 @@ pub fn split(amount: Money, earners: &[Earner]) -> Vec<Share> {
 
     let mut exact: Vec<Decimal> = Vec::with_capacity(earners.len());
     for earner in earners {
-        exact.push(Decimal::from(cents) * earner.monthly.inner() / total.inner());
+        // Cents can be up to 100x the money ceiling: held to it, not overflowed.
+        exact.push(
+            ledger_domain::money::product(Decimal::from(cents), earner.monthly.inner())
+                / total.inner(),
+        );
     }
 
     let mut whole: Vec<i128> = exact
