@@ -128,7 +128,7 @@
         <span>Name</span>
         <input bind:value={name} maxlength="40" placeholder="Seaside" required />
       </label>
-      <div class="toggle" role="group" aria-label="Which colours to edit">
+      <div class="toggle" role="group" aria-label="Which colors to edit">
         <button type="button" class:on={!editingDark} onclick={() => (editingDark = false)}>Light</button>
         <button type="button" class:on={editingDark} onclick={() => (editingDark = true)}>Dark</button>
       </div>
@@ -149,7 +149,7 @@
                   aria-label={t.label}
                   oninput={(e) => pick(t.key, e.currentTarget.value)}
                 />
-                <span class="token-name" class:muted={!mine} title={mine ? "" : "The style's own colour"}>
+                <span class="token-name" class:muted={!mine} title={mine ? "" : "The style's own color"}>
                   {t.label}
                 </span>
                 <input
@@ -166,7 +166,7 @@
                   type="button"
                   class="bare"
                   disabled={!mine}
-                  title="Use the style's own colour"
+                  title="Use the style's own color"
                   onclick={() => reset(t.key)}>↺</button
                 >
               </div>
@@ -229,7 +229,7 @@
     {#if error}<p class="error">{error}</p>{/if}
     <div class="actions foot">
       <button type="button" class="bare" onclick={copyAcross}>
-        Copy {editingDark ? "dark" : "light"} colours to {editingDark ? "light" : "dark"}
+        Copy {editingDark ? "dark" : "light"} colors to {editingDark ? "light" : "dark"}
       </button>
       <span class="spacer"></span>
       <button type="button" onclick={close} disabled={busy}>Cancel</button>

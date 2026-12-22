@@ -6,11 +6,11 @@ kept per device:
 | Part | Choices | What it changes |
 | --- | --- | --- |
 | Style | Terminal, Trading, sponsor styles | Type, spacing, shapes: how panels, rows, tabs and buttons are drawn |
-| Light or dark | Light, Dark, Device | Which set of colours is worn. The sun or moon beside Sync switches it in one click |
+| Light or dark | Light, Dark, Device | Which set of colors is worn. The sun or moon beside Sync switches it in one click |
 | Depth | Flat, Soft, Deep | How far panels, menus and pop-ups stand off the page |
-| Colours | The style's own, or a colour theme | Every colour |
+| Colors | The style's own, or a color theme | Every color |
 
-A **colour theme** is only colours, a light set and a dark set. It is laid over whichever
+A **color theme** is only colors, a light set and a dark set. It is laid over whichever
 style is chosen, so one theme works with every style. Themes are kept in the ledger, so a
 theme made on one computer is offered on all of them. Which theme a computer wears is still
 its own choice.
@@ -18,11 +18,11 @@ its own choice.
 ## Making a theme
 
 In Settings → Appearance, choose **New theme** (or **Copy as new** while wearing a theme). A
-new theme starts as a copy of the colours on screen, in both modes. The editor puts the theme
+new theme starts as a copy of the colors on screen, in both modes. The editor puts the theme
 on as you change it, so the whole app behind the pop-up shows the result, and a sample inside
-the pop-up shows each piece the theme colours. Switch between **Light** and **Dark** at the
-top to edit each set. **↺** sets a token back to the style's own colour. **Cancel** puts the
-colours you had back on.
+the pop-up shows each piece the theme colors. Switch between **Light** and **Dark** at the
+top to edit each set. **↺** sets a token back to the style's own color. **Cancel** puts the
+colors you had back on.
 
 ## Sharing a theme
 
@@ -49,9 +49,9 @@ A theme file looks like this:
 }
 ```
 
-Every colour is hex: `#rgb`, `#rrggbb`, or `#rrggbbaa` when it should be see-through. A token
-left out keeps the style's own colour, so a theme can be as small as one accent. Anything that
-is not a hex colour is dropped when the theme is saved.
+Every color is hex: `#rgb`, `#rrggbb`, or `#rrggbbaa` when it should be see-through. A token
+left out keeps the style's own color, so a theme can be as small as one accent. Anything that
+is not a hex color is dropped when the theme is saved.
 
 ## Tokens
 
@@ -73,11 +73,11 @@ is not a hex colour is dropped when the theme is saved.
 | | `negative` | Money owed, losses, errors |
 | | `warn` | Warnings |
 | Pills | `pillBlue` `pillViolet` `pillGreen` `pillAmber` `pillRed` | Category pills |
-| Depth | `shadow` | The colour shadows are cast in (alpha is ignored) |
+| Depth | `shadow` | The color shadows are cast in (alpha is ignored) |
 | | `highlight` | The light that catches a raised thing's top edge |
 
 The tints (a chosen tab's wash, a warning's box, a hover) are mixed from these, so they follow
-a theme without tokens of their own. Colour still means something here: green is money held,
+a theme without tokens of their own. Color still means something here: green is money held,
 red is money owed. A theme that swaps them makes the screens harder to read.
 
 ## For developers
@@ -89,7 +89,7 @@ red is money owed. A theme that swaps them makes the screens harder to read.
 - `ui/src/theme-trading.css`: Trading, scoped to `data-theme`. A sponsor style brings its own
   sheet, scoped to its id (see docs/SPONSORING.md), worn in a `<style id="pack-style">`.
 - `ui/src/theme-depth.css`: depth, as one layer loaded after the styles. It sets only shadows
-  and the sheen, never a colour, border or size, so a style is free to draw things its own way
+  and the sheen, never a color, border or size, so a style is free to draw things its own way
   and still has depth.
 - The ledger keeps themes under `themes`, read through `ledger_domain::themes::clean_themes`,
   which never refuses. They are written with the `theme-set` and `theme-delete` ops, which
@@ -97,4 +97,4 @@ red is money owed. A theme that swaps them makes the screens harder to read.
 
 A new screen or panel gets every theme and every depth for free, as long as it draws with the
 shared classes (`.panel`, `.card`, `.tile`, `.row`, `.pill`) and the tokens instead of fixed
-colours.
+colors.

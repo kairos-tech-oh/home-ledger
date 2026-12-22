@@ -26,8 +26,8 @@
 {#if !later}
   <form class="name-it" onsubmit={(e) => { e.preventDefault(); save(); }}>
     <span>
-      Every change is labelled with the computer that made it, and this one is still called
-      <strong>{setup.device}</strong>. Give it a name you will recognise:
+      Every change is labeled with the computer that made it, and this one is still called
+      <strong>{setup.device}</strong>. Give it a name you will recognize:
     </span>
     <input bind:value={name} maxlength="60" placeholder="Office PC, Laptop…" />
     <button type="submit" disabled={busy || name.trim() === ""}>Save</button>

@@ -124,9 +124,9 @@
       <div class="setting-text">
         <span class="setting-name">Sponsor themes and styles</span>
         <p class="note">
-          Colour themes and styles for people who sponsor Home Ledger, and a pack that grows.
+          Color themes and styles for people who sponsor Home Ledger, and a pack that grows.
           New and changed ones come in when you check; your own themes are never touched. To
-          change a theme, use Copy as new, since a check puts the pack's colours back.
+          change a theme, use Copy as new, since a check puts the pack's colors back.
         </p>
       </div>
     </div>
@@ -182,7 +182,7 @@
           Updated the styles {result.updatedStyles.join(", ")}.
         {/if}
         {#if !changed}You have everything in the pack ({result.unchanged}).{/if}
-        {#if result.added.length}Choose a theme under Colours above.{/if}
+        {#if result.added.length}Choose a theme under Colors above.{/if}
         {#if result.addedStyles.length}Choose a style under Style above.{/if}
       </p>
       {#if result.skipped.length}

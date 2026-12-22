@@ -30,7 +30,7 @@ the tier's name in bold.
 
 > **Balanced Books**
 >
-> Everything in Line Item, plus the supporter theme pack: hand-made colour
+> Everything in Line Item, plus the supporter theme pack: hand-made color
 > themes, light and dark, and styles that change the type, corners and spacing,
 > all brought in from Settings → Appearance. Every theme and style ever made is
 > included, and every new one as the pack grows: one payment, no renewal. And a
@@ -58,7 +58,7 @@ the tier's name in bold.
 >
 > Everything in Nest Egg, plus your choice of a 30-minute call to help set up
 > your ledger (storage, bank connections, a budget that fits your household) or
-> a colour theme designed for you. You're listed as a Patron in the app.
+> a color theme designed for you. You're listed as a Patron in the app.
 > Give any amount from $100.
 
 ## Delivering them
@@ -72,7 +72,7 @@ Nothing is promised for life; what happens at the end is promised below, in
   Patrons ($100 and up) or Supporters ($5 and up). Never use a name taken from
   the payment, and list no one who didn't ask to be. The app picks the list
   up at the next release.
-- **Theme pack:** colour themes in `themes/` and styles in `styles/`, kept
+- **Theme pack:** color themes in `themes/` and styles in `styles/`, kept
   out of this repository so they stay a thank you rather than a download for
   everyone. They go in the sponsors-only
   repository below, linked from the $10 and higher tiers' welcome messages.
@@ -80,7 +80,7 @@ Nothing is promised for life; what happens at the end is promised below, in
   with permission, as above.
 - **Early access and the vote:** Discussions in the sponsors-only repository
   below: a category for test builds, and a poll before each release.
-- **Priority feature request:** labelled `sponsor-priority` when it is
+- **Priority feature request:** labeled `sponsor-priority` when it is
   opened. It applies to feature ideas only. Bugs are fixed by severity and
   planned work for everyone, never by sponsorship, so a sponsor's bug report
   is triaged like any other.
@@ -140,8 +140,8 @@ has no styles yet.
 
 - Each file's id is fixed by its file name, so renaming a file makes it a new
   theme or style. Removing a file leaves it with everyone who has it.
-- Colour themes are listed under Colours; styles under Style, in a "Sponsor
-  styles" group. A colour theme can be worn with any style.
+- Color themes are listed under Colors; styles under Style, in a "Sponsor
+  styles" group. A color theme can be worn with any style.
 - The sign-in uses GitHub's device flow, which needs no secret in the app, and
   is limited to the theme repository. It is kept in the keychain and renewed
   when it runs out.
@@ -150,7 +150,7 @@ has no styles yet.
 ### Writing a style
 
 A style is two files in `styles/`: `name.json` with its name, shape and
-colours, and `name.css` with its rules. Each style is a complete look of its
+colors, and `name.css` with its rules. Each style is a complete look of its
 own, so changing one never changes another, and every style has a light and a
 dark mode, switched like any other.
 
@@ -181,7 +181,7 @@ dark mode, switched like any other.
 | `lines` | border width in pixels, 1 or 2 |
 | `headingCase` | `upper` or `normal` |
 | `headingWeight` | 300 to 800, in hundreds |
-| `light`, `dark` | colours, with the same tokens as a colour theme; both are needed |
+| `light`, `dark` | colors, with the same tokens as a color theme; both are needed |
 
 The sheet is plain CSS in which every selector starts with `:style`, for
 example `:style .panel { … }` or `:style[data-mode="dark"] { --text: #eee; }`.
@@ -189,10 +189,10 @@ The app rewrites `:style` to `:root[data-theme="<the style's id>"]`, so the
 rules apply only while that style is worn. It refuses the whole style if the
 sheet has any selector that starts anywhere else, any @-rule but `@media`
 (one level deep), an `@import` or `@font-face`, a `url()` holding anything but
-an inline SVG, a backslash escape, or more than 64 KB. A colour theme chosen
-under Colours still wins over a style's own colours.
+an inline SVG, a backslash escape, or more than 64 KB. A color theme chosen
+under Colors still wins over a style's own colors.
 
-The shape and colours are cleaned as before: a value outside the table is
+The shape and colors are cleaned as before: a value outside the table is
 dropped rather than refused, and fonts come from a fixed list of families
 already on the computer. A style without a sheet, written for 0.5.4 or earlier,
 still loads, laid over Terminal or Trading as its `base` names. The scoped sheet

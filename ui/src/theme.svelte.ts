@@ -479,7 +479,7 @@ export function readThemeFile(text: string): ColorTheme {
   const dark = palette(r.dark);
   if (!name) throw new Error("That theme file has no name.");
   if (!Object.keys(light).length && !Object.keys(dark).length) {
-    throw new Error("That theme file has no colours in it.");
+    throw new Error("That theme file has no colors in it.");
   }
   return { id: "", name, light, dark };
 }

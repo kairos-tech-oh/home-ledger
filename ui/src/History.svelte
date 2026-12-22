@@ -109,7 +109,7 @@
 <p class="note">
   {#if shared}
     What changed on every machine that uses this ledger, newest first, each
-    labelled with the machine that made it.
+    labeled with the machine that made it.
   {:else}
     What changed on this machine, newest first. This source of truth cannot hold
     shared history, so other machines' changes are not shown.
