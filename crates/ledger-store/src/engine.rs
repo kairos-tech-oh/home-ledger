@@ -245,6 +245,24 @@ impl Engine {
                 None => Expect::Absent,
             };
 
+            // The primary holds no ledger. On a first run nothing does, and
+            // the queued edits start one. But if a mirror holds one, the
+            // primary has lost it (deleted, renamed, pointed somewhere new),
+            // and starting afresh would leave only these edits, then copy that
+            // over every mirror: the copies that could have restored it.
+            if current.is_none()
+                && let Some(mirror) = self.mirror_holding_a_ledger().await
+            {
+                return Ok(SyncState::Blocked {
+                    queued: queued.len(),
+                    reason: format!(
+                        "the source of truth holds no ledger, but a mirror ({mirror}) \
+                         does; restore the ledger to the source of truth, or make that \
+                         mirror the source of truth, before these edits are saved"
+                    ),
+                });
+            }
+
             let merged = match self
                 .document
                 .replay(current.as_ref().map(|s| s.body.as_slice()), &queued)
@@ -318,6 +336,17 @@ impl Engine {
         let version = self.primary.save(&body, expect).await?;
         self.mirror(&body).await;
         Ok(SyncState::Synced { version: version.0 })
+    }
+
+    /// The first mirror that holds a ledger, by its id. One that cannot be
+    /// read is passed over: it may hold one, but it cannot say so.
+    async fn mirror_holding_a_ledger(&self) -> Option<StoreId> {
+        for mirror in &self.mirrors {
+            if let Ok(Some(_)) = mirror.load().await {
+                return Some(mirror.id().clone());
+            }
+        }
+        None
     }
 
     /// Copy what landed to each mirror, best effort. A mirror that is down is
@@ -626,5 +655,48 @@ mod tests {
         e.flush().await.unwrap();
 
         assert_eq!(mirror.load().await.unwrap().unwrap().body, b"copied");
+    }
+
+    #[tokio::test]
+    async fn a_primary_that_lost_its_ledger_does_not_wipe_the_mirror_that_kept_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let mirror = Arc::new(LocalStore::new("mirror", dir.path().join("mirror.json")));
+        mirror
+            .save(b"years of history", Expect::Absent)
+            .await
+            .unwrap();
+        // The primary's folder is there, its file is not: read as "nothing
+        // stored yet", as a deleted S3 object or Drive file is.
+        let primary = Arc::new(LocalStore::new("primary", dir.path().join("primary.json")));
+        let outbox = Outbox::new(dir.path().join("outbox.json"));
+        let e = Engine::new(
+            primary,
+            vec![mirror.clone()],
+            outbox,
+            Arc::new(TagReplay),
+            false,
+        )
+        .unwrap();
+
+        e.enqueue(op("made today")).await.unwrap();
+        let state = e.flush().await.unwrap();
+
+        match state {
+            SyncState::Blocked { queued, reason } => {
+                assert_eq!(queued, 1);
+                assert!(reason.contains("mirror"), "{reason}");
+            }
+            other => panic!("expected to be blocked, got {other:?}"),
+        }
+        assert_eq!(
+            mirror.load().await.unwrap().unwrap().body,
+            b"years of history",
+            "the mirror kept its copy"
+        );
+        assert!(
+            e.primary().load().await.unwrap().is_none(),
+            "nothing started afresh"
+        );
+        assert_eq!(e.outbox.len().await, 1, "the edit is kept, not lost");
     }
 }
