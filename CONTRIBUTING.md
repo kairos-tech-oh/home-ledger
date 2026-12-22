@@ -68,6 +68,9 @@ that restates the implementation proves nothing.
 
 ### Before you open a pull request
 
+Open it against **`develop`**, the default branch. `main` only takes release
+pull requests from `develop`; see [docs/RELEASING.md](docs/RELEASING.md).
+
 ```sh
 npm run check          # svelte-check, cargo fmt, clippy with -D warnings, tests
 ```
