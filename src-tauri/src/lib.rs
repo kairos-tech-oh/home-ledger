@@ -67,6 +67,8 @@ pub fn run() {
             bridge::encryption_enable,
             bridge::encryption_unlock,
             bridge::encryption_disable,
+            bridge::encryption_change_passphrase,
+            bridge::encryption_new_recovery_code,
             bridge::refresh_prices,
             bridge::save_api_key,
             bridge::forget_api_key,

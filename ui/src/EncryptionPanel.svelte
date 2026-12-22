@@ -2,11 +2,13 @@
   import { encryption, PASSPHRASE_MIN, type EncryptionStatus } from "./encryption";
 
   // Turning encryption on (with a passphrase, then showing the recovery code
-  // once) and off (after checking the passphrase).
+  // once) and off (after checking the passphrase), changing the passphrase,
+  // and replacing the recovery code.
   let { onchanged }: { onchanged: () => void } = $props();
 
   let status = $state<EncryptionStatus | null>(null);
-  let mode = $state<"" | "enable" | "disable">("");
+  let mode = $state<"" | "enable" | "disable" | "change" | "recovery">("");
+  let current = $state("");
   let passphrase = $state("");
   let repeat = $state("");
   let code = $state("");
@@ -27,6 +29,7 @@
 
   function reset() {
     mode = "";
+    current = "";
     passphrase = "";
     repeat = "";
     error = "";
@@ -61,6 +64,45 @@
       reset();
       await refresh();
       onchanged();
+    } catch (e) {
+      error = String(e);
+    } finally {
+      busy = false;
+    }
+  }
+
+  function skippedNotes(skipped: string[], kept: boolean): string[] {
+    return [
+      ...(kept ? [] : ["This computer has no keychain, so it will ask for the passphrase at every launch."]),
+      ...skipped.map((s) => `Not reachable to update now, updated when next written: ${s}`),
+    ];
+  }
+
+  async function changePassphrase() {
+    busy = true;
+    error = "";
+    try {
+      const done = await encryption.changePassphrase(current, passphrase);
+      notes = ["The passphrase is changed. Your other computers keep working without asking.", ...skippedNotes(done.skipped, done.kept)];
+      reset();
+      await refresh();
+    } catch (e) {
+      error = String(e);
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function newRecoveryCode() {
+    busy = true;
+    error = "";
+    try {
+      const done = await encryption.newRecoveryCode(current);
+      code = done.recoveryCode ?? "";
+      saved = false;
+      notes = ["The old recovery code no longer opens your ledger.", ...skippedNotes(done.skipped, done.kept)];
+      reset();
+      await refresh();
     } catch (e) {
       error = String(e);
     } finally {
@@ -159,9 +201,56 @@
           <button type="button" class="bare" onclick={reset}>Cancel</button>
         </div>
       </form>
+    {:else if mode === "change"}
+      <form onsubmit={(e) => { e.preventDefault(); changePassphrase(); }}>
+        <label class="field">
+          <span>Current passphrase</span>
+          <input type="password" bind:value={current} autocomplete="current-password" />
+        </label>
+        <label class="field">
+          <span>New passphrase (at least {PASSPHRASE_MIN} characters)</span>
+          <input type="password" bind:value={passphrase} autocomplete="new-password" />
+        </label>
+        <label class="field">
+          <span>The new one again</span>
+          <input type="password" bind:value={repeat} autocomplete="new-password" />
+        </label>
+        <p class="note">
+          Everything is encrypted again so the old passphrase opens none of it. Your recovery code
+          stays the same, and your other computers keep working without asking.
+        </p>
+        {#if repeat && !matches}<p class="warn-text">The two do not match.</p>{/if}
+        <div class="actions">
+          <button type="submit" disabled={busy || current === "" || !strongEnough || !matches}>
+            {busy ? "Changing…" : "Change passphrase"}
+          </button>
+          <button type="button" class="bare" onclick={reset}>Cancel</button>
+        </div>
+      </form>
+    {:else if mode === "recovery"}
+      <form onsubmit={(e) => { e.preventDefault(); newRecoveryCode(); }}>
+        <label class="field">
+          <span>Passphrase</span>
+          <input type="password" bind:value={current} autocomplete="current-password" />
+        </label>
+        <p class="note">
+          You get a new recovery code, shown once, and the old one stops working. Do this if the
+          old code may have been seen by someone else, or was lost.
+        </p>
+        <div class="actions">
+          <button type="submit" disabled={busy || current === ""}>
+            {busy ? "Replacing…" : "Make a new recovery code"}
+          </button>
+          <button type="button" class="bare" onclick={reset}>Cancel</button>
+        </div>
+      </form>
     {:else}
       <div class="actions">
         {#if status.enabled}
+          {#if status.unlocked}
+            <button class="bare" onclick={() => (mode = "change")}>Change passphrase…</button>
+            <button class="bare" onclick={() => (mode = "recovery")}>New recovery code…</button>
+          {/if}
           <button class="bare" onclick={() => (mode = "disable")}>Turn off…</button>
         {:else}
           <button onclick={() => (mode = "enable")}>Turn on encryption…</button>

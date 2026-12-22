@@ -341,6 +341,19 @@ machine opens any copy with the passphrase or the code alone, and nothing
 about the key is stored anywhere else. Each machine keeps the unwrapped data
 key, named by its id, in the OS keychain; `config.json` records only that id.
 
+**Changing the passphrase or the recovery code.** Settings can change the
+passphrase (after the current one) or make a new recovery code (after the
+passphrase, shown once). The data key stays the same, so other machines keep
+working without asking: only its wrapping changes. The envelope carries a
+revision that each change raises, and everything this machine can reach is
+sealed again under the new one. Another machine that opens anything sealed
+under a newer revision takes it up, in memory and in its keychain, so it never
+writes the retired passphrase back; a locked machine unlocks against the
+newest envelope it has seen. A copy another machine has not yet rewritten
+(its own published history, say) still opens with the retired passphrase
+until it next saves, and versions a store kept from before are the store's
+business, as with turning encryption on.
+
 **Another machine.** One whose copy is sealed and which holds no key gets an
 unlock screen in place of the app. The passphrase or the recovery code
 unlocks it once; it keeps the key and seals its own local files.

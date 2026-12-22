@@ -59,6 +59,10 @@ forward! {
     encryption_enable(passphrase: String) -> enc::Enabled => enc::encryption_enable;
     encryption_unlock(secret: String) -> bool => enc::encryption_unlock;
     encryption_disable(passphrase: String) -> Vec<String> => enc::encryption_disable;
+    encryption_change_passphrase(current: String, passphrase: String)
+        -> enc::Rewrapped => enc::encryption_change_passphrase;
+    encryption_new_recovery_code(passphrase: String)
+        -> enc::Rewrapped => enc::encryption_new_recovery_code;
 
     save_api_key(key: String) -> bool => q::save_api_key;
     forget_api_key() -> bool => q::forget_api_key;

@@ -95,12 +95,22 @@ pub struct Wrapped {
 #[serde(rename_all = "camelCase")]
 pub struct Envelope {
     pub v: u32,
+    /// Counts changes of passphrase or recovery code under the same data key.
+    /// A machine that meets a higher one takes it up, so it never writes the
+    /// retired passphrase back into what it saves. Absent, and 0, before the
+    /// first change.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub rev: u32,
     /// Names the data key, so a machine knows whether the key it holds opens
     /// a file, without trying.
     pub key_id: String,
     pub kdf: Kdf,
     pub passphrase: Wrapped,
     pub recovery: Wrapped,
+}
+
+fn is_zero(n: &u32) -> bool {
+    *n == 0
 }
 
 #[derive(Serialize, Deserialize)]
@@ -271,6 +281,7 @@ pub fn create(passphrase: &str, kdf: Kdf) -> Result<(Key, String), SealError> {
     let code = recovery_code();
     let envelope = Envelope {
         v: 1,
+        rev: 0,
         key_id: hex(&random::<8>()),
         kdf,
         passphrase: wrap(&bytes, passphrase.as_bytes(), kdf),
@@ -311,6 +322,42 @@ pub fn unlock_with_recovery_code(envelope: &Envelope, code: &str) -> Result<Key,
 }
 
 impl Key {
+    /// The same data key under a new passphrase; the recovery code is kept.
+    /// Everything sealed stays readable by every machine that holds the key,
+    /// and once it is all sealed again under this envelope the old passphrase
+    /// opens none of it.
+    pub fn with_passphrase(&self, passphrase: &str) -> Result<Key, SealError> {
+        if passphrase.chars().count() < PASSPHRASE_MIN {
+            return Err(SealError::TooShort(PASSPHRASE_MIN));
+        }
+        let mut envelope = self.envelope.clone();
+        envelope.passphrase = wrap(&self.bytes, passphrase.as_bytes(), envelope.kdf);
+        envelope.rev += 1;
+        Ok(self.under(envelope))
+    }
+
+    /// The same data key under a fresh recovery code, returned once to be
+    /// shown once; the passphrase is kept and the old code stops working.
+    pub fn with_new_recovery_code(&self) -> (Key, String) {
+        let code = recovery_code();
+        let mut envelope = self.envelope.clone();
+        envelope.recovery = wrap(
+            &self.bytes,
+            normalise_recovery_code(&code).as_bytes(),
+            envelope.kdf,
+        );
+        envelope.rev += 1;
+        (self.under(envelope), code)
+    }
+
+    fn under(&self, envelope: Envelope) -> Key {
+        Key {
+            id: self.id.clone(),
+            bytes: self.bytes.clone(),
+            envelope,
+        }
+    }
+
     /// For the keychain, so this machine is not asked again.
     pub fn export(&self) -> String {
         hex(self.bytes.as_ref())
@@ -513,17 +560,48 @@ impl Vault {
 
     fn open_sealed(&self, data: &[u8]) -> Result<Vec<u8>, StoreError> {
         let key = self.state.read().unwrap().key.clone();
-        match key {
-            Some(key) if envelope_of(data).is_some_and(|e| e.key_id == key.id) => key
-                .open(data)
-                .map_err(|e| StoreError::Corrupt(e.to_string())),
-            _ => {
-                if let Some(envelope) = envelope_of(data) {
-                    self.state.write().unwrap().waiting = Some(envelope);
+        let found = envelope_of(data);
+        match (key, found) {
+            (Some(key), Some(envelope)) if envelope.key_id == key.id => {
+                let plain = key
+                    .open(data)
+                    .map_err(|e| StoreError::Corrupt(e.to_string()))?;
+                // It opened under this key, so its header is genuine: a newer
+                // one means the passphrase or recovery code was changed
+                // elsewhere, and what this machine seals from now on carries it.
+                if envelope.rev > key.envelope.rev {
+                    let mut s = self.state.write().unwrap();
+                    if s.key
+                        .as_ref()
+                        .is_some_and(|k| k.envelope.rev < envelope.rev)
+                    {
+                        s.key = Some(Arc::new(key.under(envelope)));
+                    }
+                }
+                Ok(plain)
+            }
+            (_, found) => {
+                if let Some(envelope) = found {
+                    let mut s = self.state.write().unwrap();
+                    // Of the files met, unlock against the newest envelope,
+                    // so a retired passphrase does not unlock a new machine
+                    // just because an old file was read first.
+                    let newer = s
+                        .waiting
+                        .as_ref()
+                        .is_none_or(|w| w.key_id != envelope.key_id || envelope.rev >= w.rev);
+                    if newer {
+                        s.waiting = Some(envelope);
+                    }
                 }
                 Err(StoreError::Locked)
             }
         }
+    }
+
+    /// The key this machine holds, to change what it is wrapped under.
+    pub fn key(&self) -> Option<Arc<Key>> {
+        self.state.read().unwrap().key.clone()
     }
 }
 
@@ -660,6 +738,70 @@ mod tests {
         let sealed = key.seal(b"x");
         assert_eq!(again.open(&sealed).unwrap(), b"x");
         assert!(Key::import(&key.envelope, "nothex").is_none());
+    }
+
+    #[test]
+    fn a_new_passphrase_opens_what_the_old_one_did_and_the_old_one_stops() {
+        let (key, code) = fresh();
+        let before = key.seal(b"ledger");
+        let changed = key.with_passphrase("a brand new passphrase").unwrap();
+        assert_eq!(changed.id, key.id, "the same data key");
+        assert_eq!(changed.envelope.rev, key.envelope.rev + 1);
+        // What was sealed before still opens, and what is sealed now carries
+        // the new envelope.
+        assert_eq!(changed.open(&before).unwrap(), b"ledger");
+        let after = changed.seal(b"ledger");
+        let envelope = envelope_of(&after).unwrap();
+        assert!(unlock_with_passphrase(&envelope, "correct horse battery").is_err());
+        let opened = unlock_with_passphrase(&envelope, "a brand new passphrase").unwrap();
+        assert_eq!(opened.open(&after).unwrap(), b"ledger");
+        // The recovery code is untouched.
+        assert!(unlock_with_recovery_code(&envelope, &code).is_ok());
+        assert_eq!(
+            key.with_passphrase("short").unwrap_err(),
+            SealError::TooShort(PASSPHRASE_MIN)
+        );
+    }
+
+    #[test]
+    fn a_new_recovery_code_retires_the_old_one_and_keeps_the_passphrase() {
+        let (key, old_code) = fresh();
+        let (changed, new_code) = key.with_new_recovery_code();
+        assert_ne!(new_code, old_code);
+        let envelope = envelope_of(&changed.seal(b"x")).unwrap();
+        assert!(unlock_with_recovery_code(&envelope, &old_code).is_err());
+        assert!(unlock_with_recovery_code(&envelope, &new_code).is_ok());
+        assert!(unlock_with_passphrase(&envelope, "correct horse battery").is_ok());
+    }
+
+    #[test]
+    fn a_machine_takes_up_a_newer_envelope_it_meets_and_seals_with_it() {
+        let (key, _) = fresh();
+        let elsewhere = key.with_passphrase("a brand new passphrase").unwrap();
+        let vault = Vault::new();
+        vault.set(true, Some(key));
+        // Still under the old envelope until it opens something newer.
+        assert_eq!(vault.key().unwrap().envelope.rev, 0);
+        vault
+            .open(&elsewhere.seal(b"from the other machine"))
+            .unwrap();
+        assert_eq!(vault.key().unwrap().envelope.rev, 1);
+        let written = vault.seal(b"mine").unwrap();
+        let envelope = envelope_of(&written).unwrap();
+        assert!(
+            unlock_with_passphrase(&envelope, "correct horse battery").is_err(),
+            "the retired passphrase is not written back"
+        );
+    }
+
+    #[test]
+    fn a_locked_machine_unlocks_against_the_newest_envelope_it_has_seen() {
+        let (key, _) = fresh();
+        let newer = key.with_passphrase("a brand new passphrase").unwrap();
+        let vault = Vault::new();
+        let _ = vault.open(&newer.seal(b"new"));
+        let _ = vault.open(&key.seal(b"old, read second"));
+        assert_eq!(vault.waiting().unwrap().rev, 1);
     }
 
     #[test]
