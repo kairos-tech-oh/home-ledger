@@ -32,7 +32,7 @@ pub async fn restore_points(state: &AppState) -> Answer<RestorePoints> {
     let points = primary
         .versions()
         .await
-        .map_err(|e| CommandError::Message(format!("could not list earlier copies: {e}")))?;
+        .map_err(|e| CommandError::Message(listing_failed(primary.kind(), &e)))?;
     let note = if points.iter().any(|p| !p.current) {
         String::new()
     } else {
@@ -55,6 +55,22 @@ pub async fn restore_points(state: &AppState) -> Answer<RestorePoints> {
     })
 }
 
+/// Why the earlier copies could not be listed, said so it can be fixed. S3
+/// refuses listing versions to credentials without `s3:ListBucketVersions`,
+/// a permission separate from reading and writing the ledger itself.
+fn listing_failed(kind: ledger_store::StoreKind, e: &ledger_store::StoreError) -> String {
+    if kind == ledger_store::StoreKind::S3 && matches!(e, ledger_store::StoreError::Denied(_)) {
+        format!(
+            "Could not list earlier copies: S3 refused ({e}). Listing them needs the \
+             s3:ListBucketVersions permission on the bucket, and putting one back needs \
+             s3:GetObjectVersion on the ledger's key; reading and writing the ledger \
+             does not include them. docs/STORAGE.md has the policy."
+        )
+    } else {
+        format!("Could not list earlier copies: {e}")
+    }
+}
+
 async fn label_of(state: &AppState, id: &str) -> String {
     state
         .config()
@@ -71,8 +87,8 @@ async fn copy(state: &AppState, id: &str) -> Answer<Vec<u8>> {
     primary
         .load_version(id)
         .await
-        .map_err(|e| CommandError::Message(format!("could not read that copy: {e}")))?
-        .ok_or_else(|| CommandError::Message("the store no longer holds that copy".into()))
+        .map_err(|e| CommandError::Message(format!("Could not read that copy: {e}")))?
+        .ok_or_else(|| CommandError::Message("The store no longer holds that copy.".into()))
 }
 
 /// What putting this copy back would bring, and how much it replaces.
@@ -85,4 +101,24 @@ pub async fn restore_apply(state: &AppState, id: String) -> Answer<ImportReport>
     state.not_in_demo("restore an earlier copy")?;
     let raw = copy(state, &id).await?;
     adopt_document(state, &raw, true).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ledger_store::{StoreError, StoreKind};
+
+    #[test]
+    fn an_s3_refusal_names_the_permissions_it_needs_and_reads_as_a_sentence() {
+        let said = listing_failed(
+            StoreKind::S3,
+            &StoreError::Denied("the credentials were refused (AccessDenied)".into()),
+        );
+        assert!(said.starts_with("Could not list earlier copies"), "{said}");
+        assert!(said.contains("s3:ListBucketVersions") && said.contains("s3:GetObjectVersion"));
+
+        let other = listing_failed(StoreKind::Local, &StoreError::Unreachable("gone".into()));
+        assert!(other.starts_with("Could not list earlier copies"));
+        assert!(!other.contains("s3:"));
+    }
 }

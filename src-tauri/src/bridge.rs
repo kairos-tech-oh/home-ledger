@@ -127,6 +127,7 @@ forward! {
     bucket_detail(id: String, today: String, offset_minutes: i64)
         -> bd::BucketDetail => bd::bucket_detail;
     history() -> v::HistoryView => v::history;
+    history_trust(install: String) -> usize => v::history_trust;
     projection() -> v::ProjectionView => v::projection;
 }
 

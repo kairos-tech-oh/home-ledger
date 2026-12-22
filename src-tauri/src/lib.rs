@@ -52,6 +52,7 @@ pub fn run() {
             bridge::connect_drive,
             bridge::ledger,
             bridge::history,
+            bridge::history_trust,
             bridge::bucket_detail,
             bridge::projection,
             bridge::planning,
