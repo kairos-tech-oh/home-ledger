@@ -110,7 +110,53 @@ pub fn read(raw: &[u8]) -> Result<Imported, WriteError> {
         }
     }
 
+    // The rest get the same cleaning a hand edit gets too: a holding's
+    // quantity and price are what every worth is multiplied from.
+    let holdings = std::mem::take(&mut ledger.investments);
+    for record in holdings {
+        let id = record.id.clone();
+        let label = describe("holding", &record.name, &id);
+        match clean::holding(record, &id) {
+            Ok(clean) => ledger.investments.push(clean),
+            Err(e) => skipped.push(format!("{label}: {e}")),
+        }
+    }
+
+    let goals = std::mem::take(&mut ledger.goals);
+    for record in goals {
+        let id = record.id.clone();
+        let label = describe("goal", &record.name, &id);
+        match clean::goal(record, &id) {
+            Ok(clean) => ledger.goals.push(clean),
+            Err(e) => skipped.push(format!("{label}: {e}")),
+        }
+    }
+
+    let templates = std::mem::take(&mut ledger.templates);
+    for record in templates {
+        let id = record.id.clone();
+        let label = describe("template", &record.name, &id);
+        match clean::template(record, &id) {
+            Ok(clean) => ledger.templates.push(clean),
+            Err(e) => skipped.push(format!("{label}: {e}")),
+        }
+    }
+
+    let reconciliations = std::mem::take(&mut ledger.reconciliations);
+    for record in reconciliations {
+        let id = record.id.clone();
+        let label = describe("statement", &record.card, &id);
+        match clean::reconciliation(record, &id, true) {
+            Ok(clean) => ledger.reconciliations.push(clean),
+            Err(e) => skipped.push(format!("{label}: {e}")),
+        }
+    }
+
     report.accounts = ledger.accounts.len();
+    report.holdings = ledger.investments.len();
+    report.goals = ledger.goals.len();
+    report.templates = ledger.templates.len();
+    report.reconciliations = ledger.reconciliations.len();
     report.income = ledger.income.len();
     report.budget = ledger.budget.len();
     report.buckets = ledger.buckets.len();
@@ -127,7 +173,10 @@ pub fn read(raw: &[u8]) -> Result<Imported, WriteError> {
 
 fn describe(kind: &str, name: &str, id: &str) -> String {
     if name.trim().is_empty() {
-        format!("an unnamed {kind} ({})", &id[..id.len().min(8)])
+        // By characters: an id from a file is not always ASCII, and cutting
+        // inside a character would panic.
+        let short: String = id.chars().take(8).collect();
+        format!("an unnamed {kind} ({short})")
     } else {
         format!("{kind} \"{name}\"")
     }
@@ -188,6 +237,51 @@ mod tests {
         assert_eq!(out.report.accounts, 1);
         assert_eq!(out.report.skipped.len(), 1);
         assert!(out.report.skipped[0].contains("unnamed account"));
+    }
+
+    #[test]
+    fn an_unnamed_row_with_a_non_ascii_id_is_named_not_a_crash() {
+        // Cut at byte 8 this id falls inside a character, which panicked.
+        let raw = document(
+            r#"{
+              "accounts": [
+                { "id": "a", "name": "Checking", "type": "checking" },
+                { "id": "abcdefgé-rest", "name": "", "type": "checking" }
+              ]
+            }"#,
+        );
+        let out = read(&raw).expect("imported");
+        assert!(
+            out.report.skipped[0].contains("(abcdefgé)"),
+            "{:?}",
+            out.report.skipped
+        );
+    }
+
+    #[test]
+    fn holdings_and_the_other_collections_are_cleaned_like_hand_edits() {
+        let raw = document(
+            r#"{
+              "accounts": [{ "id": "a", "name": "Brokerage", "type": "investment" }],
+              "investments": [
+                { "id": "h", "name": "A fund", "accountId": "a", "quantity": -5,
+                  "costBasis": 100, "avgCost": 999 }
+              ],
+              "goals": [{ "id": "g", "name": "" }]
+            }"#,
+        );
+        let out = read(&raw).expect("imported");
+        let fund = &out.ledger.investments[0];
+        // A negative quantity is none, and average cost is derived, not taken.
+        assert_eq!(fund.quantity, Money::ZERO);
+        assert_eq!(fund.avg_cost, Money::ZERO);
+        assert_eq!(out.report.goals, 0, "an unnamed goal is skipped");
+        assert!(
+            out.report
+                .skipped
+                .iter()
+                .any(|s| s.contains("unnamed goal"))
+        );
     }
 
     #[test]

@@ -22,9 +22,33 @@ pub const PRICE_SCALE: u32 = 4;
 /// is a bug waiting to happen for a ledger: `0.1 + 0.2 != 0.3` in binary, and a
 /// bucket that is adjusted thousands of times accumulates the drift. Decimal
 /// arithmetic is exact for the values money actually takes.
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default, Serialize, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default, Serialize)]
 #[serde(transparent)]
 pub struct Money(Decimal);
+
+/// Read from a document, an amount gets the same ceiling as one typed in, and
+/// no more places than a price keeps. Without this, a stored figure near the
+/// top of `Decimal`'s range passes straight into the arithmetic, where adding
+/// two of them overflows and stops the app every time the ledger opens.
+/// Nothing this app writes is changed by it.
+impl<'de> Deserialize<'de> for Money {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        <Decimal as Deserialize>::deserialize(deserializer)
+            .map(|d| Money(round(clamp(d), PRICE_SCALE)))
+    }
+}
+
+/// `a × b`, held to the money ceiling instead of overflowing. Both sides can
+/// each be up to [`MONEY_MAX`], and their product can pass what `Decimal`
+/// holds at all, which panics. Use it wherever an amount is multiplied by
+/// another amount, a quantity or a percent.
+pub fn product(a: Decimal, b: Decimal) -> Decimal {
+    match a.checked_mul(b) {
+        Some(p) => clamp(p),
+        None if a.is_sign_negative() != b.is_sign_negative() => -Decimal::from(MONEY_MAX),
+        None => Decimal::from(MONEY_MAX),
+    }
+}
 
 impl Money {
     pub const ZERO: Money = Money(Decimal::ZERO);
@@ -90,7 +114,7 @@ impl Money {
 
     /// Multiply by a plain count, such as shares held or months accrued.
     pub fn scale(self, factor: Decimal) -> Self {
-        Money::new(self.0 * factor)
+        Money::new(product(self.0, factor))
     }
 }
 
@@ -174,6 +198,39 @@ impl fmt::Debug for Money {
 mod tests {
     use super::*;
     use rust_decimal_macros::dec;
+
+    #[test]
+    fn a_stored_amount_past_the_ceiling_is_held_to_it_when_read() {
+        // Near Decimal's own limit: adding two of these overflowed.
+        let huge: Money = serde_json::from_str("70000000000000000000000000000").unwrap();
+        assert_eq!(huge, Money::from(MONEY_MAX));
+        let low: Money = serde_json::from_str("-70000000000000000000000000000").unwrap();
+        assert_eq!(low, Money::from(-MONEY_MAX));
+        let _ = huge + huge;
+        // What this app writes reads back exactly: two places, or four for a price.
+        let price: Money = serde_json::from_str("292.8571").unwrap();
+        assert_eq!(price.inner(), dec!(292.8571));
+        let cents: Money = serde_json::from_str("\"1234.5\"").unwrap();
+        assert_eq!(cents.inner(), dec!(1234.5));
+        let long: Money = serde_json::from_str("0.123456789").unwrap();
+        assert_eq!(long.inner(), dec!(0.1235));
+    }
+
+    #[test]
+    fn a_product_past_what_decimal_holds_is_capped_not_a_panic() {
+        // 1e15 x 1e14 = 1e29, past Decimal's ~7.9e28.
+        let (q, p) = (dec!(1_000_000_000_000_000), dec!(100_000_000_000_000));
+        assert_eq!(product(q, p), Decimal::from(MONEY_MAX));
+        assert_eq!(product(-q, p), -Decimal::from(MONEY_MAX));
+        assert_eq!(product(-q, -p), Decimal::from(MONEY_MAX));
+        // An ordinary product is exact.
+        assert_eq!(product(dec!(292.8571), dec!(140)), dec!(40999.994));
+        assert_eq!(
+            Money::new(q).scale(p),
+            Money::from(MONEY_MAX),
+            "scale holds to the ceiling too"
+        );
+    }
 
     #[test]
     fn decimal_addition_is_exact() {
