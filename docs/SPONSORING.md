@@ -52,15 +52,6 @@ the tier's name in bold.
 > idea goes to the front of the queue. It is built if it fits the project, and
 > if it doesn't, I'll tell you why.
 
-### $100+ · Patron
-
-> **Patron**
->
-> Everything in Nest Egg, plus your choice of a 30-minute call to help set up
-> your ledger (storage, bank connections, a budget that fits your household) or
-> a color theme designed for you. You're listed as a Patron in the app.
-> Give any amount from $100.
-
 ## Delivering them
 
 Every promise is used once and then done, except the theme pack: it includes
@@ -69,9 +60,8 @@ Nothing is promised for life; what happens at the end is promised below, in
 [If the project ends](#if-the-project-ends).
 
 - **Supporters list:** add the name the sponsor gave to `SUPPORTERS.md`, under
-  Patrons ($100 and up) or Supporters ($5 and up). Never use a name taken from
-  the payment, and list no one who didn't ask to be. The app picks the list
-  up at the next release.
+  Supporters ($5 and up). Never use a name taken from the payment, and list no
+  one who didn't ask to be. The app picks the list up at the next release.
 - **Theme pack:** color themes in `themes/` and styles in `styles/`, kept
   out of this repository so they stay a thank you rather than a download for
   everyone. They go in the sponsors-only
@@ -84,7 +74,6 @@ Nothing is promised for life; what happens at the end is promised below, in
   opened. It applies to feature ideas only. Bugs are fixed by severity and
   planned work for everyone, never by sponsorship, so a sponsor's bug report
   is triaged like any other.
-- **Call or custom theme:** arranged by message after the sponsorship.
 
 ## If the project ends
 
@@ -222,6 +211,5 @@ App.
 
 The Sponsor button in the app opens `https://github.com/sponsors/kairos-tech-oh`
 (`SPONSOR_URL` in `src-tauri/src/updates.rs`), and `.github/FUNDING.yml` puts
-the same button on the repository. In the Sponsors dashboard, create the six
-tiers above as one-time tiers, with $100+ allowing a custom amount, and no
-monthly tiers.
+the same button on the repository. In the Sponsors dashboard, create the five
+tiers above as one-time tiers, and no monthly tiers.
