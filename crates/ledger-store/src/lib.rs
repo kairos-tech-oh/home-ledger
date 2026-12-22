@@ -24,6 +24,6 @@ pub use s3::{S3Config, S3Store};
 pub use sealed::{Sealed, Vault};
 pub use sigv4::Credentials;
 pub use store::{
-    Capabilities, Cas, Expect, Health, Shelf, Snapshot, Store, StoreError, StoreId, StoreKind,
-    Version, shelf_name_ok,
+    Capabilities, Cas, Expect, Health, Saved, Shelf, Snapshot, Store, StoreError, StoreId,
+    StoreKind, Version, shelf_name_ok,
 };
