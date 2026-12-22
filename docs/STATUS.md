@@ -141,15 +141,18 @@ Holdings, retirement plans and statements are writable as of 2026-09-22 (every
 `check-helper.py` and `check-credit.py` case for them is a Rust test). Still
 missing from the writer:
 
-- **The new forms have not been clicked through.** They pass `svelte-check` and
-  the launch-time top-up was exercised end to end against a throwaway local
-  store, but no form has been submitted in the running app.
+- **Most forms are still only partly clicked through.** Since 2026-12-22,
+  `e2e/` drives the built app in CI on every release pull request: every page
+  opens without an error, and the bucket, goal, budget-template, encryption
+  and restore forms are submitted. The account, holding, statement and
+  retirement-plan forms are not driven yet.
 
 ### 2. The newest screens are unexercised
 
 Dashboard, Goals, Planning, Spending and budget templates were added on
-2026-09-29. Their figures are checked against the plugin, but no widget has
-been customized, no goal saved, and no template put back in the running app.
+2026-09-29. Their figures are checked against the plugin, and `e2e/` now
+saves a goal and puts a template back in the running app, but no dashboard
+widget has been customized there.
 
 ### 3. Unproven in anger
 
