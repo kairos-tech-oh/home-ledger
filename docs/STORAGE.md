@@ -94,6 +94,12 @@ They go into a durable outbox — on disk before you are told the edit worked, s
 closing the laptop mid-edit loses nothing. When the store comes back, they are
 replayed onto whatever it holds by then and written under a conditional write.
 
+If the store answers but holds no ledger at all while a mirror does, the
+edits wait instead: the ledger was deleted, renamed or the store re-pointed,
+and starting a new ledger from the queued edits alone would then be copied
+over every mirror, the copies that could restore it. Restore the file, or
+make the mirror the primary, and the edits land on that.
+
 **Edits are never diverted to a fallback.**
 
 This is the rule that makes the guarantee possible, and it is the one that
