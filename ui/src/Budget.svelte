@@ -5,6 +5,7 @@
   import TypesPanel from "./TypesPanel.svelte";
   import TemplatesPanel from "./TemplatesPanel.svelte";
   import PlannedDraws from "./PlannedDraws.svelte";
+  import BudgetFlow from "./BudgetFlow.svelte";
   import {
     ledger,
     money,
@@ -114,12 +115,12 @@
     overview ? (Number(overview.monthlyBudget) * 12).toFixed(2) : null,
   );
 
-  /// One pill colour per type, stable so a type keeps its colour between runs.
+  /// One pill colour per type, in the order types are listed, so neighbours never share one.
   function pillColour(type: string): string {
-    const palette = ["blue", "amber", "green", "violet", "red"];
-    let hash = 0;
-    for (const ch of type) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
-    return palette[hash % palette.length];
+    const palette = ["amber", "green", "violet", "blue", "red"];
+    const order = grouped.map((g) => g.type);
+    const at = order.indexOf(type);
+    return palette[(at < 0 ? order.length : at) % palette.length];
   }
 
   function edit(item: BudgetView | null) {
@@ -214,6 +215,11 @@
     <div class="toggle">
       <button class:on={view === "cards"} onclick={() => (view = keepLayout("budget", "cards"))}>Cards</button>
       <button class:on={view === "table"} onclick={() => (view = keepLayout("budget", "table"))}>Table</button>
+      <button
+        class:on={view === "flow"}
+        onclick={() => (view = keepLayout("budget", "flow"))}
+        title="Where each month's income goes, as a flow">Flow</button
+      >
     </div>
     <button onclick={() => (managingTypes = !managingTypes)}>Types</button>
     <button onclick={() => (managingTemplates = !managingTemplates)}>Templates</button>
@@ -360,6 +366,20 @@
   </Modal>
 {/if}
 
+{#if view === "flow"}
+  <BudgetFlow
+    groups={grouped}
+    {income}
+    {collapsed}
+    colourOf={pillColour}
+    onfold={fold}
+    onedit={(line) => edit(line)}
+  />
+  <p class="note">
+    Hover a band or a block for its share of income. Click a type to roll its lines up or open
+    them again, and click a line to edit it.
+  </p>
+{:else}
 {#each grouped as group (group.type)}
   <button
     class="group-head fold"
@@ -448,6 +468,7 @@
 {:else}
   <p class="empty">No budget lines yet.</p>
 {/each}
+{/if}
 
 <style>
   .controls {

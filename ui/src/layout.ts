@@ -1,7 +1,7 @@
 // Whether each screen shows cards or a table, kept on this machine so leaving a
 // screen and coming back finds it as it was left.
 
-export type Layout = "cards" | "table";
+export type Layout = "cards" | "table" | "flow";
 
 const KEY = "home-ledger.layouts";
 
@@ -17,7 +17,7 @@ function stored(): Record<string, Layout> {
 /** The layout last chosen on `screen`, or `fallback` if none was. */
 export function layoutOf(screen: string, fallback: Layout): Layout {
   const v = stored()[screen];
-  return v === "cards" || v === "table" ? v : fallback;
+  return v === "cards" || v === "table" || v === "flow" ? v : fallback;
 }
 
 /** Remembers `layout` for `screen` and returns it, for `view = keepLayout(...)`. */
