@@ -128,7 +128,7 @@ impl Outbox {
         let temp = self
             .path
             .with_extension(format!("tmp-{}", uuid::Uuid::new_v4().simple()));
-        tokio::fs::write(&temp, &body).await?;
+        crate::private::write(&temp, &body).await?;
         tokio::fs::rename(&temp, &self.path).await?;
         Ok(())
     }

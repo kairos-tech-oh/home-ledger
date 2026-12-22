@@ -226,7 +226,13 @@ impl Store for LocalStore {
         let temp = self
             .path
             .with_extension(format!("tmp-{}", uuid::Uuid::new_v4().simple()));
-        tokio::fs::write(&temp, body).await?;
+        // A file on this computer is the app's own and only this user's to
+        // read. A share is written as before: it may rely on others reading it.
+        if self.kind == StoreKind::Local {
+            crate::private::write(&temp, body).await?;
+        } else {
+            tokio::fs::write(&temp, body).await?;
+        }
         if let Err(e) = tokio::fs::rename(&temp, &self.path).await {
             let _ = tokio::fs::remove_file(&temp).await;
             return Err(StoreError::Io(e));

@@ -356,6 +356,19 @@ mod tests {
     }
 
     #[test]
+    fn what_the_redirect_says_is_shown_as_text_not_markup() {
+        let reply = page(
+            "That did not work",
+            "the sign-in was refused: <script>alert(1)</script>",
+        );
+        assert!(!reply.contains("<script>"), "{reply}");
+        assert!(reply.contains("&lt;script&gt;alert(1)&lt;/script&gt;"));
+        // The length header still matches the escaped body.
+        let (head, body) = reply.split_once("\r\n\r\n").unwrap();
+        assert!(head.contains(&format!("Content-Length: {}", body.len())));
+    }
+
+    #[test]
     fn a_redirect_uri_is_escaped_rather_than_pasted_in() {
         let url = authorize_url(
             &Provider::google_drive(),
@@ -459,7 +472,25 @@ fn decode(value: &str) -> String {
     String::from_utf8_lossy(&out).to_string()
 }
 
+/// Text made safe to put inside HTML. The message can carry what the
+/// redirect's query said, which anyone able to open the page can choose.
+fn escape(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars() {
+        match c {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&quot;"),
+            '\'' => out.push_str("&#39;"),
+            c => out.push(c),
+        }
+    }
+    out
+}
+
 fn page(title: &str, message: &str) -> String {
+    let (title, message) = (escape(title), escape(message));
     let body = format!(
         "<!doctype html><meta charset=utf-8><title>{title}</title>\
          <body style=\"font-family:system-ui;padding:3rem;max-width:32rem\">\

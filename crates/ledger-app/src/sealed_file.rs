@@ -34,6 +34,6 @@ pub async fn write(path: &Path, vault: &Vault, plain: &[u8]) -> io::Result<()> {
         tokio::fs::create_dir_all(dir).await?;
     }
     let temp = path.with_extension(format!("tmp-{}", uuid::Uuid::new_v4().simple()));
-    tokio::fs::write(&temp, &body).await?;
+    ledger_store::private::write(&temp, &body).await?;
     tokio::fs::rename(&temp, path).await
 }
