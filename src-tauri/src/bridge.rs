@@ -128,6 +128,7 @@ forward! {
         -> bd::BucketDetail => bd::bucket_detail;
     history() -> v::HistoryView => v::history;
     history_trust(install: String) -> usize => v::history_trust;
+    history_undo(id: String) -> cmd::Applied => v::history_undo;
     projection() -> v::ProjectionView => v::projection;
 }
 

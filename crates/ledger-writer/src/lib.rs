@@ -22,6 +22,7 @@ mod styles;
 mod templates;
 mod themes;
 mod types;
+pub mod undo;
 
 pub use types::TypeList;
 
@@ -407,6 +408,13 @@ impl Writer {
                 entry.changes.push(change);
             }
         }
+        // Sealed last, so the fingerprint is of the record as everything
+        // above left it.
+        entry.undo = entry
+            .undo
+            .take()
+            .or_else(|| undo::of_money(op))
+            .and_then(|u| undo::seal(ledger, &entry.op, u));
         Ok(entry)
     }
 
@@ -458,7 +466,10 @@ impl Writer {
             Some(before) => merge(before, supplied),
             None => supplied.clone(),
         };
-        let keep = existing.as_ref().map(|_| wanted.as_str()).unwrap_or("");
+        // A create keeps an id it is given that nothing has: that is how an
+        // edit queued here makes the same record on the source of truth, so
+        // the history and its undo name the record that is really there.
+        let keep = wanted.as_str();
 
         let creating = existing.is_none();
         if creating {
@@ -538,12 +549,22 @@ impl Writer {
         };
 
         let changes = audit::diff_fields(existing.as_ref(), &after, &names);
+        let stored_id = after
+            .get("id")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_string();
+        let undo = match &existing {
+            None => undo::of_create(kind, &stored_id),
+            Some(before) => undo::of_update(kind, &stored_id, before, &after),
+        };
         Ok(self.finish(
             AuditEntry {
                 action: if creating { "Create" } else { "Update" }.into(),
                 subject: kind.label().into(),
                 name,
                 changes,
+                undo: Some(undo),
                 ..Default::default()
             },
             if creating { "create" } else { "update" },
@@ -557,6 +578,7 @@ impl Writer {
         if kind == Kind::Bucket {
             bucket_can_go(ledger, &wanted)?;
         }
+        let before = undo::record(ledger, kind, &wanted);
         let gone = match kind {
             Kind::Account => take(&mut ledger.accounts, &wanted, |a| &a.id).map(|a| a.name),
             Kind::Income => take(&mut ledger.income, &wanted, |a| &a.id).map(|a| a.name),
@@ -577,6 +599,7 @@ impl Writer {
                 action: "Delete".into(),
                 subject: kind.label().into(),
                 name,
+                undo: before.map(|record| undo::of_delete(kind, &wanted, record)),
                 ..Default::default()
             },
             "delete",

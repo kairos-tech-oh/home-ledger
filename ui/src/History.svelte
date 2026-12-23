@@ -98,6 +98,41 @@
   const machineLabel = (m: { install: string; machine: string }) =>
     m.machine ? `${m.machine} · ${m.install}` : m.install;
 
+  // The entry the person is deciding whether to undo.
+  let undoing = $state<HistoryEntry | null>(null);
+  let undoBusy = $state(false);
+  let undoError = $state("");
+
+  /** What undoing this entry will do, in the words of what it changed. */
+  function undoSays(e: HistoryEntry): string {
+    switch (e.action) {
+      case "Create":
+        return `Deletes ${e.name} again.`;
+      case "Update":
+        return `Puts every field of ${e.name} back as it was before this change.`;
+      case "Delete":
+        return `Brings ${e.name} back. Anything that pointed at it when it was deleted, such as a budget line, goal or holding, stays unlinked; link it again if you want it.`;
+      default:
+        return "Moves the money back where it came from.";
+    }
+  }
+
+  async function undo() {
+    if (!undoing) return;
+    undoBusy = true;
+    undoError = "";
+    try {
+      await ledger.historyUndo(undoing.id);
+      undoing = null;
+      await load();
+      onchanged();
+    } catch (e) {
+      undoError = String(e);
+    } finally {
+      undoBusy = false;
+    }
+  }
+
   async function override() {
     if (!overriding) return;
     overrideBusy = true;
@@ -189,6 +224,27 @@
     </div>
   </Modal>
 {/if}
+{#if undoing}
+  <Modal onclose={() => (undoing = null)}>
+    <div class="panel">
+      <h3>Undo this change?</h3>
+      <p>
+        <strong>{undoing.action} {undoing.subject}: {undoing.name}</strong>, {when(undoing.at)}{#if undoing.actor}
+          on {undoing.actor}{/if}.
+      </p>
+      <p>{undoSays(undoing)}</p>
+      <p class="muted">
+        The undo is a change of its own: it is saved, synced and listed here like any other, and can
+        itself be undone.
+      </p>
+      {#if undoError}<p class="error">{undoError}</p>{/if}
+      <div class="actions">
+        <button disabled={undoBusy} onclick={undo}>{undoBusy ? "Undoing…" : "Undo it"}</button>
+        <button class="bare" onclick={() => (undoing = null)}>Cancel</button>
+      </div>
+    </div>
+  </Modal>
+{/if}
 {#if error}<p class="error">{error}</p>{/if}
 
 {#if loading}
@@ -234,6 +290,8 @@
               <span class="pill {actionTone(entry.action)}">{entry.action}</span>
               <span class="row-name">{entry.name}</span>
               <span class="muted subject">{entry.subject}</span>
+              {#if entry.undoes}<span class="tag">undo</span>{/if}
+              {#if entry.undo === "undone"}<span class="tag">undone</span>{/if}
             </div>
             {#if expanded}
               <dl class="detail">
@@ -250,6 +308,25 @@
                       {#each entry.changes as change, i (i)}<li>{change}</li>{/each}
                     </ul>
                   </dd>
+                {/if}
+                {#if entry.undo === "ready"}
+                  <dt>Undo</dt>
+                  <dd>
+                    <button
+                      class="bare"
+                      onclick={(e) => {
+                        e.stopPropagation();
+                        undoing = entry;
+                        undoError = "";
+                      }}>Undo this change…</button
+                    >
+                  </dd>
+                {:else if entry.undo === "changed"}
+                  <dt>Undo</dt>
+                  <dd class="muted">Not now: {entry.undoBlocked}.</dd>
+                {:else if entry.undo === "undone"}
+                  <dt>Undo</dt>
+                  <dd class="muted">Undone already.</dd>
                 {/if}
               </dl>
             {:else}
@@ -343,5 +420,12 @@
   }
   .chevron {
     font-size: 0.7rem;
+  }
+  .tag {
+    font-size: 0.65rem;
+    padding: 0 0.35rem;
+    border: var(--line, 1px) solid var(--hairline);
+    border-radius: calc(0.25rem * var(--round, 1));
+    color: var(--dim);
   }
 </style>
