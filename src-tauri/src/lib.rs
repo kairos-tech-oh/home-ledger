@@ -51,6 +51,7 @@ pub fn run() {
             bridge::set_opacity,
             bridge::connect_drive,
             bridge::ledger,
+            bridge::goal_paces,
             bridge::history,
             bridge::history_trust,
             bridge::bucket_detail,

@@ -4,7 +4,7 @@
 //! nothing reaches a JavaScript number on its way to being displayed, and
 //! every derived figure is worked out here rather than in the interface.
 
-use crate::commands::Answer;
+use crate::commands::{Answer, CommandError};
 use crate::state::AppState;
 use ledger_domain::{Ledger, Money};
 use rust_decimal::Decimal;
@@ -316,6 +316,61 @@ pub struct GoalView {
     pub progress: Option<f64>,
     /// Target less saved, never below zero. None without a target.
     pub remaining: Option<String>,
+    /// `yyyy-mm-dd`, or empty when the goal has no date.
+    pub target_date: String,
+}
+
+/// How a goal with a target and a date is doing, as of the window's today.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GoalPaceView {
+    pub id: String,
+    /// "reached", "on-track", "behind", "overdue" or "not-linked".
+    pub status: &'static str,
+    /// To one decimal place.
+    pub months_left: f64,
+    pub needed_monthly: Option<String>,
+    /// None when no budget line feeds the bucket.
+    pub going_in: Option<String>,
+    /// What the bucket will hold on the date.
+    pub projected: String,
+    pub shortfall: Option<String>,
+}
+
+/// Every goal that has both a target and a date. `today` is the window's
+/// own calendar day, as Planning takes it.
+pub async fn goal_paces(state: &AppState, today: String) -> Answer<Vec<GoalPaceView>> {
+    let Some(today) = ledger_math::planning::Day::parse(&today) else {
+        return Err(CommandError::Message("dates must be yyyy-mm-dd".into()));
+    };
+    let shown = crate::commands::shown(state).await?;
+    Ok(goal_paces_of(&shown.ledger, today))
+}
+
+pub fn goal_paces_of(doc: &Ledger, today: ledger_math::planning::Day) -> Vec<GoalPaceView> {
+    use ledger_math::PaceStatus;
+    use rust_decimal::prelude::ToPrimitive;
+    doc.goals
+        .iter()
+        .filter_map(|goal| {
+            let pace = ledger_math::goal_pace(doc, goal, today)?;
+            Some(GoalPaceView {
+                id: goal.id.clone(),
+                status: match pace.status {
+                    PaceStatus::Reached => "reached",
+                    PaceStatus::OnTrack => "on-track",
+                    PaceStatus::Behind => "behind",
+                    PaceStatus::Overdue => "overdue",
+                    PaceStatus::NotLinked => "not-linked",
+                },
+                months_left: pace.months_left.round_dp(1).to_f64().unwrap_or(0.0),
+                needed_monthly: pace.needed_monthly.map(amount),
+                going_in: pace.going_in.map(amount),
+                projected: amount(pace.projected),
+                shortfall: pace.shortfall.map(amount),
+            })
+        })
+        .collect()
 }
 
 #[derive(Serialize)]
@@ -893,6 +948,7 @@ fn goals_of(doc: &Ledger) -> Vec<GoalView> {
                 saved: amount(saved),
                 progress: ledger_math::goal_progress(doc, goal),
                 remaining: target.map(|t| amount((t - saved).floor_at_zero())),
+                target_date: goal.target_date.clone(),
             }
         })
         .collect()

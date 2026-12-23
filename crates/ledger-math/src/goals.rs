@@ -4,6 +4,7 @@
 //! Port of `goalSaved` and `goalProgress` in `core/Model.js`.
 
 use crate::bucket_worth;
+use crate::planning::{Day, months_between, project};
 use ledger_domain::records::Goal;
 use ledger_domain::{Ledger, Money};
 use rust_decimal::Decimal;
@@ -59,6 +60,97 @@ pub fn goal_totals(ledger: &Ledger) -> GoalTotals {
         totals.percent = Some(percent_of(totals.saved, totals.target));
     }
     totals
+}
+
+/// Where a goal with a date stands.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PaceStatus {
+    /// The bucket already holds the target.
+    Reached,
+    /// At what the budget puts in, less the draws planned before the date,
+    /// the bucket reaches the target by then.
+    OnTrack,
+    /// It does not: see the shortfall.
+    Behind,
+    /// The date has come and the target has not been reached.
+    Overdue,
+    /// No bucket is behind the goal, so there is nothing to project.
+    NotLinked,
+}
+
+/// What a goal with both a target and a date needs, against what it gets.
+#[derive(Clone, Debug, PartialEq)]
+pub struct GoalPace {
+    pub status: PaceStatus,
+    /// Months from today to the date, on Planning's 30.4375-day month. Zero
+    /// once the date has come.
+    pub months_left: Decimal,
+    /// What the bucket must take in each month from now to the date to reach
+    /// the target, after the draws planned before then. None once the date
+    /// has come or the target is reached.
+    pub needed_monthly: Option<Money>,
+    /// What the budget lines feeding the bucket put in a month. None when no
+    /// line feeds it.
+    pub going_in: Option<Money>,
+    /// What the bucket will hold on the date at that rate.
+    pub projected: Money,
+    /// The target less what it will hold, when that falls short.
+    pub shortfall: Option<Money>,
+}
+
+/// None unless the goal has a target above zero and a real date. Projects the
+/// bucket the way Planning does, so the two screens never disagree.
+pub fn goal_pace(ledger: &Ledger, goal: &Goal, today: Day) -> Option<GoalPace> {
+    let target = goal.target_amount.filter(|t| t.inner() > Decimal::ZERO)?;
+    let date = Day::parse(&goal.target_date)?;
+    let saved = goal_saved(ledger, goal);
+    let linked = !goal.bucket_id.is_empty() && ledger.bucket(&goal.bucket_id).is_some();
+    let months_left = if date > today {
+        months_between(today, date)
+    } else {
+        Decimal::ZERO
+    };
+
+    let bare = |status| GoalPace {
+        status,
+        months_left,
+        needed_monthly: None,
+        going_in: None,
+        projected: saved,
+        shortfall: None,
+    };
+    if !linked {
+        return Some(bare(PaceStatus::NotLinked));
+    }
+    if saved >= target {
+        return Some(bare(PaceStatus::Reached));
+    }
+    if date <= today {
+        return Some(GoalPace {
+            shortfall: Some(target - saved),
+            ..bare(PaceStatus::Overdue)
+        });
+    }
+
+    let plan = project(ledger, today, date);
+    let bucket = plan.buckets.into_iter().find(|b| b.id == goal.bucket_id)?;
+    // What must go in to land on the target, with the planned draws paid.
+    let still_needed = (target - bucket.current + bucket.deductions).floor_at_zero();
+    let needed_monthly = Money::new(still_needed.inner() / months_left);
+    let short = target - bucket.projected;
+    let behind = short.inner() > Decimal::ZERO;
+    Some(GoalPace {
+        status: if behind {
+            PaceStatus::Behind
+        } else {
+            PaceStatus::OnTrack
+        },
+        months_left,
+        needed_monthly: Some(needed_monthly),
+        going_in: bucket.velocity,
+        projected: bucket.projected,
+        shortfall: behind.then_some(short),
+    })
 }
 
 /// The order the goals screen lists them in: the nearest to done first, goals
@@ -215,6 +307,123 @@ mod tests {
         let mut ledger = oracle();
         ledger.goals.push(goal("kR", None));
         assert_eq!(goal_totals(&ledger).percent, None);
+    }
+
+    /// A bucket holding 2,000 with 500 a month going in, and a goal of
+    /// 8,000 on it.
+    fn dated(date: &str) -> (Ledger, Goal) {
+        use ledger_domain::records::BudgetItem;
+        let mut ledger = Ledger::default();
+        ledger.buckets.push(Bucket {
+            id: "kH".into(),
+            name: "House".into(),
+            current_total: Money::from(2_000),
+            ..Default::default()
+        });
+        ledger.budget.push(BudgetItem {
+            name: "House fund".into(),
+            bucket_id: "kH".into(),
+            monthly_amount: Money::from(500),
+            ..Default::default()
+        });
+        let mut goal = goal("kH", Some(8_000));
+        goal.target_date = date.into();
+        (ledger, goal)
+    }
+
+    fn day(text: &str) -> Day {
+        Day::parse(text).unwrap()
+    }
+
+    #[test]
+    fn a_goal_needs_both_a_target_and_a_real_date_to_have_a_pace() {
+        let (ledger, mut g) = dated("2027-01-01");
+        g.target_amount = None;
+        assert_eq!(goal_pace(&ledger, &g, day("2026-01-01")), None);
+        let (ledger, g) = dated("2027-02-30");
+        assert_eq!(goal_pace(&ledger, &g, day("2026-01-01")), None);
+        let (ledger, g) = dated("");
+        assert_eq!(goal_pace(&ledger, &g, day("2026-01-01")), None);
+    }
+
+    #[test]
+    fn a_goal_the_budget_reaches_in_time_is_on_track() {
+        // Two years at 500 a month is about 12,000 more: well past 8,000.
+        let (ledger, g) = dated("2028-01-01");
+        let pace = goal_pace(&ledger, &g, day("2026-01-01")).unwrap();
+        assert_eq!(pace.status, PaceStatus::OnTrack);
+        assert_eq!(pace.going_in, Some(Money::from(500)));
+        assert_eq!(pace.shortfall, None);
+        // 6,000 still to find over 23.99 months.
+        let needed = pace.needed_monthly.unwrap().inner();
+        assert_eq!(needed.round(), Decimal::from(250));
+    }
+
+    #[test]
+    fn a_goal_the_budget_cannot_reach_in_time_is_behind_by_the_shortfall() {
+        // Six months at 500 is about 3,000, leaving about 3,000 short.
+        let (ledger, g) = dated("2026-07-01");
+        let pace = goal_pace(&ledger, &g, day("2026-01-01")).unwrap();
+        assert_eq!(pace.status, PaceStatus::Behind);
+        let short = pace.shortfall.unwrap();
+        assert_eq!(short, Money::from(8_000) - pace.projected);
+        assert!(short.inner() > Decimal::from(3_000) && short.inner() < Decimal::from(3_100));
+        // 6,000 over 181 days, 5.947 months, is just over 1,000 a month.
+        let needed = pace.needed_monthly.unwrap().inner();
+        assert_eq!(needed.round(), Decimal::from(1_009));
+    }
+
+    #[test]
+    fn draws_planned_before_the_date_raise_what_is_needed() {
+        use ledger_domain::records::PlannedExpense;
+        let (mut ledger, g) = dated("2028-01-01");
+        let before = goal_pace(&ledger, &g, day("2026-01-01")).unwrap();
+        ledger.budget[0].expenses.push(PlannedExpense {
+            name: "Inspection".into(),
+            amount: Money::from(1_200),
+            draw_date: "2026-06-01".into(),
+            ..Default::default()
+        });
+        let after = goal_pace(&ledger, &g, day("2026-01-01")).unwrap();
+        assert_eq!(after.projected, before.projected - Money::from(1_200));
+        assert!(after.needed_monthly.unwrap() > before.needed_monthly.unwrap());
+    }
+
+    #[test]
+    fn a_date_that_has_come_without_the_target_is_overdue() {
+        let (ledger, g) = dated("2026-01-01");
+        let pace = goal_pace(&ledger, &g, day("2026-01-01")).unwrap();
+        assert_eq!(pace.status, PaceStatus::Overdue);
+        assert_eq!(pace.months_left, Decimal::ZERO);
+        assert_eq!(pace.shortfall, Some(Money::from(6_000)));
+        assert_eq!(pace.needed_monthly, None);
+    }
+
+    #[test]
+    fn a_target_already_held_is_reached_whatever_the_date() {
+        let (mut ledger, g) = dated("2020-01-01");
+        ledger.buckets[0].current_total = Money::from(9_000);
+        let pace = goal_pace(&ledger, &g, day("2026-01-01")).unwrap();
+        assert_eq!(pace.status, PaceStatus::Reached);
+        assert_eq!(pace.shortfall, None);
+    }
+
+    #[test]
+    fn a_dated_goal_with_no_bucket_says_so_rather_than_projecting_nothing() {
+        let (ledger, mut g) = dated("2027-01-01");
+        g.bucket_id.clear();
+        let pace = goal_pace(&ledger, &g, day("2026-01-01")).unwrap();
+        assert_eq!(pace.status, PaceStatus::NotLinked);
+    }
+
+    #[test]
+    fn a_bucket_nothing_feeds_is_behind_with_nothing_going_in() {
+        let (mut ledger, g) = dated("2027-01-01");
+        ledger.budget.clear();
+        let pace = goal_pace(&ledger, &g, day("2026-01-01")).unwrap();
+        assert_eq!(pace.status, PaceStatus::Behind);
+        assert_eq!(pace.going_in, None);
+        assert_eq!(pace.shortfall, Some(Money::from(6_000)));
     }
 
     #[test]

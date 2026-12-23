@@ -559,6 +559,10 @@ pub fn goal(mut record: Goal, keep: &str) -> Result<Goal, WriteError> {
     record.target_amount = cents_opt(record.target_amount);
     record.bucket_id = valid_id(&record.bucket_id);
     record.notes = plain(&record.notes, NOTES_MAX);
+    // A date that does not exist is no date, not a refusal.
+    record.target_date = ledger_math::planning::Day::parse(record.target_date.trim())
+        .map(|day| day.iso())
+        .unwrap_or_default();
     Ok(record)
 }
 

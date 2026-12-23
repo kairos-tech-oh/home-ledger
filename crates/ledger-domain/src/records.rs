@@ -375,6 +375,10 @@ pub struct Goal {
     pub bucket_id: String,
     pub target_amount: Option<Money>,
     pub notes: String,
+    /// `yyyy-mm-dd` the target is wanted by. Absent rather than empty when
+    /// unset, so a document written before this field reads back unchanged.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub target_date: String,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
