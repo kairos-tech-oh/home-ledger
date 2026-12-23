@@ -228,6 +228,11 @@ pub struct IncomeStream {
     pub frequency: String,
     pub account_id: String,
     pub notes: String,
+    /// `yyyy-mm-dd` of any one payday, past or coming; the others follow from
+    /// the frequency. Absent rather than empty when unset, so a document
+    /// written before this field reads back unchanged.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub pay_date: String,
 }
 
 /// One planned draw against a budget item: a bill, a premium, a subscription.

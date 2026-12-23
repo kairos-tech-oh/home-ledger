@@ -60,6 +60,8 @@ export interface IncomeView {
   accountName: string;
   notes: string;
   perPaycheck: string;
+  /** `yyyy-mm-dd` of one payday, or empty when none is set. */
+  payDate: string;
 }
 
 export interface SplitView {
@@ -688,6 +690,47 @@ export interface HistoryEntry {
   undoes: boolean;
 }
 
+/** One payday or planned draw on the cash-flow calendar. */
+export interface CashEvent {
+  source: "payday" | "draw";
+  label: string;
+  /** Positive in, negative out. */
+  amount: string;
+  accountId: string;
+  account: string;
+  /** False on an account with no running balance here, such as a card. */
+  counted: boolean;
+  /** True when no account was named and the usual one was taken. */
+  assumed: boolean;
+}
+
+export interface CashAccountFlow {
+  id: string;
+  name: string;
+  start: string;
+  end: string;
+  lowest: string;
+  lowestOn: string;
+  firstBelow: string | null;
+  dailySpending: string;
+  paidIn: string;
+  paidOut: string;
+  /** The balance at the end of each day, the first day first. */
+  balances: string[];
+}
+
+export interface CashFlowView {
+  from: string;
+  to: string;
+  floor: string;
+  /** Only the days something lands on, earliest first. */
+  days: { date: string; events: CashEvent[] }[];
+  accounts: CashAccountFlow[];
+  unplaced: { label: string; missing: "pay-date" | "account" | "draw-date" }[];
+  /** The account taken for what names none; empty when nothing did. */
+  assumed: string;
+}
+
 /** An edit, shaped the way the writer expects it. */
 export type Op =
   | { op: "set"; kind: RecordKind; id: string; record: Record<string, unknown> }
@@ -1086,6 +1129,9 @@ export const ledger = {
   projection: () => invoke<ProjectionView>("projection"),
   /** Both dates as `yyyy-mm-dd`; `from` is today on this machine's calendar. */
   planning: (from: string, to: string) => invoke<PlanningView>("planning", { from, to }),
+  /** From today on this machine to `to`, warning of a balance below `floor`. */
+  cashFlow: (to: string, floor: string) =>
+    invoke<CashFlowView>("cash_flow", { from: localToday(), to, floor }),
   /** Periods end today on this machine, and settlements land on its days. */
   spending: (period: string, from: string, to: string, status: string) =>
     invoke<SpendingView>("spending", {

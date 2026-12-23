@@ -39,38 +39,58 @@ fn step(day: Day, interval: &str) -> Option<Day> {
 
 /// How many times a planned draw falls between two dates, both included.
 pub fn occurrences(expense: &PlannedExpense, from: Day, to: Day) -> u32 {
+    draw_days(expense, from, to).len() as u32
+}
+
+/// The days a planned draw falls on between two dates, both included,
+/// earliest first.
+pub fn draw_days(expense: &PlannedExpense, from: Day, to: Day) -> Vec<Day> {
     let Some(start) = Day::parse(&expense.draw_date) else {
-        return 0;
+        return Vec::new();
     };
     if !expense.recurring {
-        return u32::from(start >= from && start <= to);
+        return if start >= from && start <= to {
+            vec![start]
+        } else {
+            Vec::new()
+        };
     }
     let end = match Day::parse(&expense.end_date) {
         Some(stop) => stop.min(to),
         None => to,
     };
+    repeating(start, from, end, |day| step(day, &expense.interval))
+}
 
-    // The guards are the prototype's: they bound a malformed schedule, not a
-    // real one, which never comes near them.
+/// Every day a series starting at `start` lands on between `from` and `end`.
+///
+/// The guards are the prototype's: they bound a malformed schedule, not a
+/// real one, which never comes near them.
+pub(crate) fn repeating(
+    start: Day,
+    from: Day,
+    end: Day,
+    next: impl Fn(Day) -> Option<Day>,
+) -> Vec<Day> {
     let mut cursor = start;
     let mut guard = 0;
     while cursor < from && guard < 2000 {
-        match step(cursor, &expense.interval) {
-            Some(next) if next > cursor => cursor = next,
-            _ => return 0,
+        match next(cursor) {
+            Some(later) if later > cursor => cursor = later,
+            _ => return Vec::new(),
         }
         guard += 1;
     }
-    let mut hits = 0;
+    let mut days = Vec::new();
     while cursor <= end && guard < 4000 {
-        hits += 1;
-        match step(cursor, &expense.interval) {
-            Some(next) if next > cursor => cursor = next,
+        days.push(cursor);
+        match next(cursor) {
+            Some(later) if later > cursor => cursor = later,
             _ => break,
         }
         guard += 1;
     }
-    hits
+    days
 }
 
 /// One line of a planned draw's schedule, in the app's own wording.

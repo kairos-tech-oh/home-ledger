@@ -58,6 +58,7 @@ pub fn run() {
             bridge::bucket_detail,
             bridge::projection,
             bridge::planning,
+            bridge::cash_flow,
             bridge::spending,
             bridge::set_family_members,
             bridge::dashboard,

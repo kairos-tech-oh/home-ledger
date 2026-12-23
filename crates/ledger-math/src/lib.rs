@@ -11,6 +11,7 @@ pub use goals::{
     goals_in_order,
 };
 pub mod calendar;
+pub mod cashflow;
 pub mod dashboard;
 pub mod payday;
 pub mod planning;

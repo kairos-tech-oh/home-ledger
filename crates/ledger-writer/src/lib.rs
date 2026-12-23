@@ -2594,6 +2594,31 @@ mod tests {
                 .is_err()
         );
     }
+
+    #[test]
+    fn an_income_stream_keeps_a_real_payday_and_drops_one_that_does_not_exist() {
+        let mut ledger = Ledger::default();
+        let id = make(
+            &mut ledger,
+            Kind::Income,
+            json!({ "name": "Salary", "monthlyTotal": 4000, "payDate": "2027-01-08" }),
+        );
+        assert_eq!(ledger.income[0].pay_date, "2027-01-08");
+        writer()
+            .apply(
+                &mut ledger,
+                &Op::Set {
+                    kind: Kind::Income,
+                    id,
+                    record: json!({ "payDate": "2027-02-30" }),
+                },
+            )
+            .expect("a bad date is cleaned, not refused");
+        assert_eq!(ledger.income[0].pay_date, "");
+        // No payday is no field, so a document from before reads back as it was.
+        let stored = serde_json::to_value(&ledger.income[0]).unwrap();
+        assert!(stored.get("payDate").is_none());
+    }
 }
 
 #[cfg(test)]

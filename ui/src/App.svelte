@@ -13,6 +13,7 @@
   import Reconcile from "./Reconcile.svelte";
   import Goals from "./Goals.svelte";
   import Planning from "./Planning.svelte";
+  import CashCalendar from "./CashCalendar.svelte";
   import AiReview from "./AiReview.svelte";
   import Spending from "./Spending.svelte";
   import Dashboard from "./Dashboard.svelte";
@@ -67,6 +68,7 @@
         ["budget", "Budget"],
         ["reconcile", "Reconcile"],
         ["spending", "Spending"],
+        ["calendar", "Calendar"],
       ],
     },
     {
@@ -411,6 +413,8 @@
     <Spending {revision} onchanged={load} />
   {:else if tab === "planning"}
     <Planning {revision} />
+  {:else if tab === "calendar"}
+    <CashCalendar {revision} onopen={open} />
   {:else if tab === "aireview"}
     <AiReview {revision} onsetup={() => { settingsStart = "ai"; tab = "storage"; }} />
   {:else if tab === "history"}

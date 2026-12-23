@@ -15,6 +15,13 @@ described here but have no tags of their own.
   accounts, a budget, buckets, and optionally a first transaction. Each is
   ticked off as the ledger gains it, and a pop-up then offers to open the page
   for the next one. Turn it off, or back on, under Settings → General.
+- **A cash-flow calendar** under Cash flow → Calendar. Paydays and the bills
+  planned on budget lines are laid out day by day for the next 30, 60 or 90
+  days, with each checking and savings account's balance as they land, its
+  lowest point, and a warning on the first day it would end below an amount
+  you choose. Click a day for what lands on it. Give each income stream a
+  payday on the Income page to put it on the calendar; anything that cannot
+  be placed is listed with what it is missing.
 - **Goals with a date.** Give a goal a "wanted by" date as well as a target,
   and its card says what the bucket needs each month to get there, against
   what the budget puts in, and whether that is on track or how far short it
