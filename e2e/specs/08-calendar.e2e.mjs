@@ -36,7 +36,11 @@ describe("cash-flow calendar", () => {
     await browser.waitUntil(async () => (await allShown(".day .in")).length > 0, {
       timeoutMsg: "no payday showed on the calendar",
     });
-    await expectText("ends the day at");
+    // A day with a payday shows what came in, went out and the difference,
+    // and opens everything on it when clicked.
+    const paidIn = (await allShown(".day .in"))[0];
+    await (await paidIn.parentElement()).click();
+    await expectText("Balances at the end of the day");
     await expectNoError();
   });
 });

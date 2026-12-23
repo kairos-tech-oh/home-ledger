@@ -19,9 +19,10 @@ described here but have no tags of their own.
   planned on budget lines are laid out day by day for the next 30, 60 or 90
   days, with each checking and savings account's balance as they land, its
   lowest point, and a warning on the first day it would end below an amount
-  you choose. Click a day for what lands on it. Give each income stream a
-  payday on the Income page to put it on the calendar; anything that cannot
-  be placed is listed with what it is missing.
+  you choose. Each day shows what comes in, what goes out and the
+  difference; click it for everything on it and each balance that evening.
+  Give each income stream a payday on the Income page to put it on the
+  calendar; anything that cannot be placed is listed with what it is missing.
 - **Goals with a date.** Give a goal a "wanted by" date as well as a target,
   and its card says what the bucket needs each month to get there, against
   what the budget puts in, and whether that is on track or how far short it
@@ -36,6 +37,11 @@ described here but have no tags of their own.
   later edit is never lost. Once undone, a change is closed: undoing the
   undo puts it back, and from then on that newest step is the one to undo.
   Works for changes made from this version on.
+
+### Changed
+- **The daily spending calendar** on the Spending page names a day's total
+  and number of charges right beside the square you point at, and a click
+  lists that day's charges.
 
 ## [0.6.1] - 2026-12-22
 

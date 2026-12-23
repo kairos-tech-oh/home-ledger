@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Modal from "./Modal.svelte";
   import { ledger, localToday, money, wholeMoney, type CashFlowView } from "./ledger";
 
   // Re-read whenever the ledger changes underneath, so an edit elsewhere shows.
@@ -68,13 +69,6 @@
 
   const byDate = $derived(new Map((flow?.days ?? []).map((d) => [d.date, d.events])));
 
-  /** Whether any account ends this day below the floor. */
-  function low(offset: number): boolean {
-    if (!flow) return false;
-    const line = Number(flow.floor);
-    return flow.accounts.some((a) => Number(a.balances[offset]) < line);
-  }
-
   const grid = $derived.by(() => {
     if (!flow) return [];
     const first = utc(flow.from);
@@ -92,17 +86,23 @@
     return weeks;
   });
 
-  function sum(date: string, source: "payday" | "draw"): number {
-    return (byDate.get(date) ?? []).filter((e) => e.source === source).reduce((s, e) => s + Number(e.amount), 0);
+  /** What lands on a day: paid in, paid out (as a positive figure) and the difference. */
+  function totals(date: string): { paidIn: number; paidOut: number; net: number } {
+    let paidIn = 0;
+    let paidOut = 0;
+    for (const e of byDate.get(date) ?? []) {
+      const n = Number(e.amount);
+      if (n >= 0) paidIn += n;
+      else paidOut -= n;
+    }
+    return { paidIn, paidOut, net: paidIn - paidOut };
   }
 
-  // The day shown below the calendar: the one picked, else the first warning,
-  // else the first day anything lands on.
-  const firstWarning = $derived(
-    flow?.accounts.map((a) => a.firstBelow).filter((d): d is string => d !== null).sort()[0] ?? null,
-  );
-  const shownDay = $derived(picked ?? firstWarning ?? flow?.days[0]?.date ?? flow?.from ?? null);
-  const shownOffset = $derived(flow && shownDay ? Math.round((utc(shownDay) - utc(flow.from)) / DAY) : 0);
+  const pickedOffset = $derived(flow && picked ? Math.round((utc(picked) - utc(flow.from)) / DAY) : 0);
+  const pickedTotals = $derived(picked ? totals(picked) : null);
+
+  /** A whole-dollar figure with its sign: +$1,200 or −$300. */
+  const signed = (n: number) => `${n < 0 ? "−" : "+"}${wholeMoney(String(Math.abs(n)))}`;
 
   const why = {
     "pay-date": "no payday set",
@@ -165,12 +165,11 @@
         <div class="week" role="row">
           {#each week as cell, d (d)}
             {#if cell}
-              {@const paid = sum(cell.date, "payday")}
-              {@const drawn = sum(cell.date, "draw")}
+              {@const day = totals(cell.date)}
+              {@const busy = (byDate.get(cell.date) ?? []).length > 0}
               <button
                 class="day"
-                class:low={low(cell.offset)}
-                class:on={cell.date === shownDay}
+                class:on={cell.date === picked}
                 class:today={cell.offset === 0}
                 role="gridcell"
                 onclick={() => (picked = cell.date)}
@@ -181,8 +180,11 @@
                     ? label(cell.date, { month: "short", day: "numeric" })
                     : Number(cell.date.slice(8))}
                 </span>
-                {#if paid}<span class="in">+{wholeMoney(String(paid))}</span>{/if}
-                {#if drawn}<span class="out">−{wholeMoney(String(-drawn))}</span>{/if}
+                {#if busy}
+                  <span class="in" title="Paid in">+{wholeMoney(String(day.paidIn))}</span>
+                  <span class="out" title="Paid out">−{wholeMoney(String(day.paidOut))}</span>
+                  <span class="net" title="In less out">{signed(day.net)}</span>
+                {/if}
               </button>
             {:else}
               <span class="day blank" role="gridcell"></span>
@@ -191,37 +193,52 @@
         </div>
       {/each}
       <p class="legend">
-        <span class="in">+ paydays</span> · <span class="out">− bills and planned draws</span> ·
-        <span class="low-key"></span> a balance ends the day below {wholeMoney(flow.floor)}
+        Each day: <span class="in">paid in</span>, <span class="out">paid out</span>, and the
+        difference. Click a day for everything on it.
       </p>
     </div>
 
-    {#if shownDay}
-      <section class="detail">
-        <h3>{label(shownDay, { weekday: "long", month: "long", day: "numeric" })}</h3>
-        {#each byDate.get(shownDay) ?? [] as event, i (i)}
-          <div class="event">
-            <span>
-              {event.label}
-              <span class="muted">
-                · {event.account || "no account"}{#if event.assumed} (assumed){/if}{#if !event.counted && event.account}, not a cash account{/if}
-              </span>
-            </span>
-            <span class:pos={!event.amount.startsWith("-")} class:neg={event.amount.startsWith("-")}>
-              {money(event.amount)}
-            </span>
+    {#if picked && pickedTotals}
+      <Modal onclose={() => (picked = null)} lightDismiss>
+        <div class="panel day-detail">
+          <h3>{label(picked, { weekday: "long", month: "long", day: "numeric", year: "numeric" })}</h3>
+          <div class="sums">
+            <span>In <strong class="in">+{money(String(pickedTotals.paidIn))}</strong></span>
+            <span>Out <strong class="out">−{money(String(pickedTotals.paidOut))}</strong></span>
+            <span>Difference <strong>{signed(pickedTotals.net)}</strong></span>
           </div>
-        {:else}
-          <p class="muted">No paydays or planned draws this day.</p>
-        {/each}
-        <div class="balances">
-          {#each flow.accounts as account (account.id)}
-            <span class:neg={Number(account.balances[shownOffset]) < Number(flow.floor)}>
-              {account.name} ends the day at {money(account.balances[shownOffset])}
-            </span>
+          {#each byDate.get(picked) ?? [] as event, i (i)}
+            <div class="event">
+              <span>
+                {event.label}
+                <span class="muted">
+                  · {event.account || "no account"}{#if event.assumed} (assumed){/if}{#if !event.counted && event.account}, not a cash account{/if}
+                </span>
+              </span>
+              <span class:in={!event.amount.startsWith("-")} class:out={event.amount.startsWith("-")}>
+                {money(event.amount)}
+              </span>
+            </div>
+          {:else}
+            <p class="muted">No paydays or planned draws this day.</p>
           {/each}
+          <h4>Balances at the end of the day</h4>
+          {#each flow.accounts as account (account.id)}
+            <div class="event">
+              <span>{account.name}</span>
+              <span class:warn-text={Number(account.balances[pickedOffset]) < Number(flow.floor)}>
+                {money(account.balances[pickedOffset])}
+              </span>
+            </div>
+          {/each}
+          {#if flow.accounts.some((a) => Number(a.balances[pickedOffset]) < Number(flow!.floor))}
+            <p class="warn-text small">Below the {wholeMoney(flow.floor)} you asked to be warned about.</p>
+          {/if}
+          {#if flow.accounts.some((a) => Number(a.dailySpending) > 0)}
+            <p class="muted small">Balances also take out the day's share of everyday spending.</p>
+          {/if}
         </div>
-      </section>
+      </Modal>
     {/if}
 
     <p class="note">
@@ -321,9 +338,6 @@
     background: transparent;
     border-color: transparent;
   }
-  .day.low {
-    background: color-mix(in srgb, var(--negative) 14%, var(--raised));
-  }
   .day.today .num {
     font-weight: 700;
   }
@@ -344,23 +358,24 @@
     color: var(--dim);
     margin: 0.3rem 0 0;
   }
-  .low-key {
-    display: inline-block;
-    width: 0.7rem;
-    height: 0.7rem;
-    vertical-align: middle;
-    border-radius: 2px;
-    background: color-mix(in srgb, var(--negative) 30%, transparent);
+  .net {
+    font-weight: 600;
   }
-  .detail {
-    background: var(--raised);
-    border-radius: calc(0.5rem * var(--round, 1));
-    padding: 0.6rem 0.9rem;
-    margin: 0.75rem 0;
+  .day-detail h3 {
+    margin: 0 0 0.5rem;
   }
-  .detail h3 {
-    margin: 0 0 0.4rem;
-    font-size: 0.9rem;
+  .day-detail h4 {
+    margin: 0.9rem 0 0.2rem;
+    font-size: 0.8rem;
+    color: var(--dim);
+  }
+  .sums {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 1.2rem;
+    margin-bottom: 0.5rem;
+    font-size: 0.85rem;
+    font-variant-numeric: tabular-nums;
   }
   .event {
     display: flex;
@@ -371,13 +386,9 @@
     font-size: 0.82rem;
     font-variant-numeric: tabular-nums;
   }
-  .balances {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.4rem 1.2rem;
-    margin-top: 0.5rem;
-    font-size: 0.78rem;
-    color: var(--dim);
+  .small {
+    font-size: 0.75rem;
+    margin: 0.5rem 0 0;
   }
   .unplaced h3 {
     font-size: 0.9rem;
