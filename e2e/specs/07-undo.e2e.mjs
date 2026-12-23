@@ -25,4 +25,21 @@ describe("undo", () => {
       timeoutMsg: "the goal was still there after its undo",
     });
   });
+
+  it("undoes the undo, which brings the goal back", async () => {
+    await openPage("Ledger", "History");
+    const step = await $(
+      '//div[contains(@class,"entry")][.//span[normalize-space()="Patio"]][.//span[contains(@class,"tag")][normalize-space()="undo"]]',
+    );
+    await step.waitForDisplayed();
+    await step.click();
+    await press("Undo this change…");
+    await press("Undo it");
+    await expectNoError();
+    // The goal that was made is put back, so that newest step is now the one to undo.
+    await expectText("redone");
+
+    await openPage("Plans", "Goals");
+    await expectText("Patio");
+  });
 });

@@ -292,6 +292,7 @@
               <span class="muted subject">{entry.subject}</span>
               {#if entry.undoes}<span class="tag">undo</span>{/if}
               {#if entry.undo === "undone"}<span class="tag">undone</span>{/if}
+              {#if entry.undo === "redone"}<span class="tag">redone</span>{/if}
             </div>
             {#if expanded}
               <dl class="detail">
@@ -327,6 +328,11 @@
                 {:else if entry.undo === "undone"}
                   <dt>Undo</dt>
                   <dd class="muted">Undone already.</dd>
+                {:else if entry.undo === "redone"}
+                  <dt>Undo</dt>
+                  <dd class="muted">
+                    Put back by undoing its undo. To take it back again, undo that newest step.
+                  </dd>
                 {/if}
               </dl>
             {:else}

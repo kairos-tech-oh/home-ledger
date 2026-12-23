@@ -207,6 +207,21 @@ pub fn check(ledger: &Ledger, undo: &Undo) -> Result<(), WriteError> {
     }
 }
 
+/// Every entry some undo names. Each is closed for good: only the newest
+/// step of a chain can be undone. Once an undo has itself been undone, the
+/// change it took back is in force again, but through that newest step; a
+/// money move undone from the original as well would come out twice.
+pub fn taken_back(entries: &[&ledger_domain::records::AuditEntry]) -> Vec<String> {
+    let mut out: Vec<String> = entries
+        .iter()
+        .filter(|e| !e.undoes.is_empty())
+        .map(|e| e.undoes.clone())
+        .collect();
+    out.sort();
+    out.dedup();
+    out
+}
+
 /// The entries that have been taken back: each named by an undo that has not
 /// itself been undone, so an undo of an undo puts the original back.
 ///
@@ -456,5 +471,7 @@ mod tests {
         // any order, as entries in one second can come in any order.
         assert_eq!(undone(&[&z, &y, &x]), ["y"]);
         assert_eq!(undone(&[&x, &z, &y]), ["y"]);
+        // Yet x is closed: z, the newest step, is the one to undo now.
+        assert_eq!(taken_back(&[&z, &y, &x]), ["x", "y"]);
     }
 }
