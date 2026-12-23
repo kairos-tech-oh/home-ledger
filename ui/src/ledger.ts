@@ -682,8 +682,11 @@ export interface HistoryEntry {
   via: string;
   amount: string | null;
   changes: string[];
-  /** "ready" to undo, "undone" already, "changed" since, or "" when it cannot be. */
-  undo: "" | "ready" | "undone" | "changed";
+  /**
+   * "ready" to undo, "undone" already, "redone" by undoing its undo (that
+   * newer step is the one to undo), "changed" since, or "" when it cannot be.
+   */
+  undo: "" | "ready" | "undone" | "redone" | "changed";
   /** With "changed": why it cannot be undone. */
   undoBlocked: string;
   /** True for an entry that was itself an undo. */

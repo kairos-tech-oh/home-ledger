@@ -33,7 +33,9 @@ described here but have no tags of their own.
   put into, taken out of or moved between buckets goes back. An undo is a
   change like any other, synced and listed, and can itself be undone. A
   change whose record has been edited again since is not undone, so the
-  later edit is never lost. Works for changes made from this version on.
+  later edit is never lost. Once undone, a change is closed: undoing the
+  undo puts it back, and from then on that newest step is the one to undo.
+  Works for changes made from this version on.
 
 ## [0.6.1] - 2026-12-22
 

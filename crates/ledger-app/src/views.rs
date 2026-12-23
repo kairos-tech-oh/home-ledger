@@ -1053,6 +1053,13 @@ pub async fn history_undo(state: &AppState, id: String) -> Answer<crate::command
             "that change is undone already".into(),
         ));
     }
+    // Put back by undoing its undo: that newer step is the one to take back,
+    // or a money move would come out twice.
+    if ledger_writer::undo::taken_back(&all).contains(&id) {
+        return Err(CommandError::Message(
+            "that change was put back by undoing its undo; undo the newest step instead".into(),
+        ));
+    }
     let current = crate::commands::shown(state).await?.ledger;
     ledger_writer::undo::check(&current, &undo)
         .map_err(|e| CommandError::Message(e.to_string()))?;
@@ -1061,20 +1068,24 @@ pub async fn history_undo(state: &AppState, id: String) -> Answer<crate::command
         .ok_or_else(|| CommandError::Message("there was nothing left to undo".into()))
 }
 
-/// Whether each entry can be undone now: "ready", "undone", "changed" with
-/// why it cannot, or empty for a change that carries no undo.
+/// Whether each entry can be undone now: "ready", "undone", "redone" (put
+/// back by undoing its undo, so that newer step is the one to undo),
+/// "changed" with why it cannot, or empty for a change that carries no undo.
 fn undo_states(
     entries: &[ledger_domain::records::AuditEntry],
     current: Option<&Ledger>,
 ) -> std::collections::HashMap<String, (&'static str, String)> {
     let all: Vec<_> = entries.iter().collect();
     let undone = ledger_writer::undo::undone(&all);
+    let taken_back = ledger_writer::undo::taken_back(&all);
     entries
         .iter()
         .filter_map(|entry| {
             let undo = entry.undo.as_ref()?;
             let state = if undone.contains(&entry.id) {
                 ("undone", String::new())
+            } else if taken_back.contains(&entry.id) {
+                ("redone", String::new())
             } else {
                 match current.map(|doc| ledger_writer::undo::check(doc, undo)) {
                     Some(Err(why)) => ("changed", why.to_string()),
@@ -1278,8 +1289,9 @@ pub struct HistoryEntry {
     pub via: String,
     pub amount: Option<String>,
     pub changes: Vec<String>,
-    /// "ready" to undo, "undone" already, "changed" since so it cannot be,
-    /// or empty for a change that carries no undo.
+    /// "ready" to undo, "undone" already, "redone" by undoing its undo (so
+    /// that newer step is the one to undo), "changed" since so it cannot
+    /// be, or empty for a change that carries no undo.
     pub undo: &'static str,
     /// With "changed": why it cannot be undone.
     pub undo_blocked: String,
