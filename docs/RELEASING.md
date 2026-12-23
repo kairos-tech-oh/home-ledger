@@ -33,6 +33,8 @@ Actions made — not a new release made by hand from the tag — is what ships i
   here too.
 - **A hotfix** branches from `main`, comes back to `main` in its own release
   pull request, and `main` is then merged into `develop`.
+- **Every other branch**, hotfixes included, is named
+  `feature/<some_feature_name>` and deleted once merged.
 
 ## Cutting one
 

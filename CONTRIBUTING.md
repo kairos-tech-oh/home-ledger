@@ -56,6 +56,12 @@ merged, however good it is otherwise.
 
 ## Making a change
 
+### Branches
+
+Start from `develop` and name the branch `feature/<some_feature_name>`. That
+covers all new code: features, bug fixes, patches and release preparation
+alike. Delete the branch once its pull request is merged.
+
 ### Tests
 
 Every behaviour change comes with a test that fails without it. Name tests as
