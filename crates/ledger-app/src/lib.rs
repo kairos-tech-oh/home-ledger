@@ -30,6 +30,8 @@ pub mod sponsor_themes;
 pub mod state;
 pub mod storage;
 pub mod transactions;
+#[cfg(test)]
+mod undo_tests;
 pub mod views;
 
 pub use commands::{Answer, CommandError};

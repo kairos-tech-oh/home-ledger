@@ -544,6 +544,34 @@ pub struct AuditEntry {
     pub amount: Option<Money>,
     #[serde(default)]
     pub changes: Vec<AuditChange>,
+    /// How to take this change back exactly. Only on the changes that can be,
+    /// and only on entries written since undo was added.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub undo: Option<Undo>,
+    /// The id of the entry this change took back, when it was an undo.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub undoes: String,
+}
+
+/// The edit that reverses one change, and what must still be true for it to
+/// apply cleanly.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Undo {
+    /// An edit shaped the way the writer takes it.
+    pub op: Value,
+    /// The record the change was to: a kind such as "goal" and its id. Empty
+    /// for a move of money, which adds up whatever else changed since.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub kind: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub id: String,
+    /// A fingerprint of the record as the change left it. Empty when the
+    /// change deleted it, so undoing needs it still to be gone. Undo is
+    /// refused once the record has changed again, so a later edit is never
+    /// silently thrown away.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub after: String,
 }
 
 /// A dated point of computed totals, for the history chart.

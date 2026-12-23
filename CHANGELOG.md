@@ -20,6 +20,13 @@ described here but have no tags of their own.
   what the budget puts in, and whether that is on track or how far short it
   will fall. Draws planned out of the bucket before the date are counted, the
   same way Planning counts them. `hl goals` shows the date and the pace too.
+- **Undo from History.** Open a change on the History page and choose "Undo
+  this change…" to take it back: a record made is deleted again, an edit's
+  fields are put back, a deleted record returns under its own id, and money
+  put into, taken out of or moved between buckets goes back. An undo is a
+  change like any other, synced and listed, and can itself be undone. A
+  change whose record has been edited again since is not undone, so the
+  later edit is never lost. Works for changes made from this version on.
 
 ## [0.6.1] - 2026-12-22
 

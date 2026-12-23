@@ -54,6 +54,7 @@ pub fn run() {
             bridge::goal_paces,
             bridge::history,
             bridge::history_trust,
+            bridge::history_undo,
             bridge::bucket_detail,
             bridge::projection,
             bridge::planning,

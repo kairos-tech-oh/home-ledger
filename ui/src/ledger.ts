@@ -680,6 +680,12 @@ export interface HistoryEntry {
   via: string;
   amount: string | null;
   changes: string[];
+  /** "ready" to undo, "undone" already, "changed" since, or "" when it cannot be. */
+  undo: "" | "ready" | "undone" | "changed";
+  /** With "changed": why it cannot be undone. */
+  undoBlocked: string;
+  /** True for an entry that was itself an undo. */
+  undoes: boolean;
 }
 
 /** An edit, shaped the way the writer expects it. */
@@ -1067,6 +1073,8 @@ export const ledger = {
   history: () => invoke<HistoryView>("history"),
   /** Reads one machine's plain history as it is and encrypts it in place. */
   historyTrust: (install: string) => invoke<number>("history_trust", { install }),
+  /** Takes back the change one history entry records. */
+  historyUndo: (id: string) => invoke<Applied>("history_undo", { id }),
   bucketDetail: (id: string) =>
     invoke<BucketDetail>("bucket_detail", {
       id,

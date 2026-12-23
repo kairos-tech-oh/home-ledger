@@ -1028,8 +1028,74 @@ pub async fn audit_entries(state: &AppState) -> Vec<ledger_domain::records::Audi
     gathered(state).await.entries
 }
 
+/// Takes back the change one history entry records, by applying the edit
+/// that reverses it. Refused when the change carries none, has been undone
+/// already, or when what it changed has changed again since.
+pub async fn history_undo(state: &AppState, id: String) -> Answer<crate::commands::Applied> {
+    state.not_in_demo("undo a change")?;
+    let entries = gathered(state).await.entries;
+    let Some(entry) = entries.iter().find(|e| e.id == id) else {
+        return Err(CommandError::Message(
+            "that change is no longer in the history".into(),
+        ));
+    };
+    let Some(undo) = entry.undo.clone() else {
+        return Err(CommandError::Message(
+            "that change cannot be undone from here".into(),
+        ));
+    };
+    let all: Vec<_> = entries.iter().collect();
+    if ledger_writer::undo::undone(&all).contains(&id) {
+        return Err(CommandError::Message(
+            "that change is undone already".into(),
+        ));
+    }
+    let current = crate::commands::shown(state).await?.ledger;
+    ledger_writer::undo::check(&current, &undo)
+        .map_err(|e| CommandError::Message(e.to_string()))?;
+    crate::commands::apply_undoing(state, undo.op, &id)
+        .await?
+        .ok_or_else(|| CommandError::Message("there was nothing left to undo".into()))
+}
+
+/// Whether each entry can be undone now: "ready", "undone", "changed" with
+/// why it cannot, or empty for a change that carries no undo.
+fn undo_states(
+    entries: &[ledger_domain::records::AuditEntry],
+    current: Option<&Ledger>,
+) -> std::collections::HashMap<String, (&'static str, String)> {
+    let all: Vec<_> = entries.iter().collect();
+    let undone = ledger_writer::undo::undone(&all);
+    entries
+        .iter()
+        .filter_map(|entry| {
+            let undo = entry.undo.as_ref()?;
+            let state = if undone.contains(&entry.id) {
+                ("undone", String::new())
+            } else {
+                match current.map(|doc| ledger_writer::undo::check(doc, undo)) {
+                    Some(Err(why)) => ("changed", why.to_string()),
+                    _ => ("ready", String::new()),
+                }
+            };
+            Some((entry.id.clone(), state))
+        })
+        .collect()
+}
+
 pub async fn history_of(state: &AppState) -> HistoryView {
     let gathered = gathered(state).await;
+    // Not in demo mode: the made-up copy is not what an undo would change.
+    let current = if state.demo.lock().unwrap().is_some() {
+        None
+    } else {
+        crate::commands::shown(state).await.ok().map(|s| s.ledger)
+    };
+    let mut states = if current.is_some() {
+        undo_states(&gathered.entries, current.as_ref())
+    } else {
+        Default::default()
+    };
 
     HistoryView {
         problems: gathered.problems,
@@ -1040,7 +1106,14 @@ pub async fn history_of(state: &AppState) -> HistoryView {
             .into_iter()
             .rev()
             .take(200)
-            .map(|entry| HistoryEntry {
+            .map(|entry| {
+                let (undo, undo_blocked) = states.remove(&entry.id).unwrap_or(("", String::new()));
+                (entry, undo, undo_blocked)
+            })
+            .map(|(entry, undo, undo_blocked)| HistoryEntry {
+                undo,
+                undo_blocked,
+                undoes: !entry.undoes.is_empty(),
                 id: entry.id,
                 at: entry.at,
                 action: entry.action,
@@ -1202,6 +1275,13 @@ pub struct HistoryEntry {
     pub via: String,
     pub amount: Option<String>,
     pub changes: Vec<String>,
+    /// "ready" to undo, "undone" already, "changed" since so it cannot be,
+    /// or empty for a change that carries no undo.
+    pub undo: &'static str,
+    /// With "changed": why it cannot be undone.
+    pub undo_blocked: String,
+    /// True for an entry that was itself an undo.
+    pub undoes: bool,
 }
 
 #[cfg(test)]
