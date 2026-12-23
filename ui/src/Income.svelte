@@ -52,6 +52,7 @@
   let frequency = $state("biweekly");
   let accountId = $state("");
   let notes = $state("");
+  let payDate = $state("");
 
   function edit(stream: IncomeView | null) {
     editing = stream;
@@ -62,6 +63,7 @@
     frequency = stream?.frequency ?? "biweekly";
     accountId = stream?.accountId ?? "";
     notes = stream?.notes ?? "";
+    payDate = stream?.payDate ?? "";
     error = "";
   }
 
@@ -94,6 +96,7 @@
           frequency,
           accountId,
           notes: notes.trim(),
+          payDate,
         },
       }),
     );
@@ -175,6 +178,14 @@
         {/each}
       </select>
     </label>
+    <label class="field">
+      <span>A payday</span>
+      <input type="date" bind:value={payDate} />
+    </label>
+    <p class="note">
+      Any one payday, past or coming: the others follow from how often it is paid. It puts this
+      stream's paychecks on the cash-flow calendar.
+    </p>
     <label class="field">
       <span>Notes</span><input bind:value={notes} placeholder="optional" />
     </label>

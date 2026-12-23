@@ -7,9 +7,9 @@ use ledger_app::bank as bk;
 use ledger_app::sponsor_themes as sth;
 use ledger_app::{Answer, AppState};
 use ledger_app::{
-    bucket_detail as bd, commands as cmd, dashboard as dash, encryption as enc, planning as plan,
-    quotes as q, restore as rp, snapshots as snap, spending as spend, storage as st,
-    transactions as tx, views as v,
+    bucket_detail as bd, cashflow as cf, commands as cmd, dashboard as dash, encryption as enc,
+    planning as plan, quotes as q, restore as rp, snapshots as snap, spending as spend,
+    storage as st, transactions as tx, views as v,
 };
 use ledger_config::{Secret, StoreConfig};
 use ledger_store::{StoreStatus, SyncState};
@@ -43,6 +43,7 @@ forward! {
 
     dashboard(today: String, offset_minutes: i64) -> dash::DashboardView => dash::dashboard;
     planning(from: String, to: String) -> plan::PlanningView => plan::planning;
+    cash_flow(from: String, to: String, floor: String) -> cf::CashFlowView => cf::cash_flow;
     spending(
         period: String,
         from: String,

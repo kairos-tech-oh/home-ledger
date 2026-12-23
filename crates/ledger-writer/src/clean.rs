@@ -134,6 +134,10 @@ pub fn income(mut record: IncomeStream, keep: &str) -> Result<IncomeStream, Writ
     record.frequency = one_of(&record.frequency, FREQUENCIES, "biweekly");
     record.account_id = valid_id(&record.account_id);
     record.notes = plain(&record.notes, NOTES_MAX);
+    // A date that does not exist is no date, not a refusal.
+    record.pay_date = ledger_math::planning::Day::parse(record.pay_date.trim())
+        .map(|day| day.iso())
+        .unwrap_or_default();
     Ok(record)
 }
 

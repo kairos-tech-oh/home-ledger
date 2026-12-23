@@ -105,6 +105,8 @@ pub struct IncomeView {
     pub notes: String,
     /// The monthly total divided by how often this stream actually pays.
     pub per_paycheck: String,
+    /// `yyyy-mm-dd` of one payday, or empty when none is set.
+    pub pay_date: String,
 }
 
 #[derive(Serialize)]
@@ -603,6 +605,7 @@ fn income_of(doc: &Ledger) -> Vec<IncomeView> {
                 account_name: name_of_account(doc, &stream.account_id),
                 notes: stream.notes.clone(),
                 per_paycheck: amount(per_paycheck),
+                pay_date: stream.pay_date.clone(),
             }
         })
         .collect()
