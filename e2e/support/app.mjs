@@ -70,6 +70,29 @@ export async function fill(label, value) {
   await (await field(label)).setValue(value);
 }
 
+/** Sets a date field to `yyyy-mm-dd`. Typing into one is read differently
+ * from one webview to the next, so the value is set the way a picker sets it. */
+export async function fillDate(label, iso) {
+  const input = await field(label);
+  await browser.execute(
+    (el, value) => {
+      el.value = value;
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+    },
+    input,
+    iso,
+  );
+}
+
+/** `yyyy-mm-dd`, this many years from today on this machine. */
+export function yearsFromNow(years) {
+  const d = new Date();
+  d.setFullYear(d.getFullYear() + years);
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
 /** Fails if the page shows an error message. */
 export async function expectNoError() {
   const shownErrors = [];
