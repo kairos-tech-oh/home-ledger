@@ -144,8 +144,8 @@ missing from the writer:
 - **Most forms are still only partly clicked through.** Since 2026-12-22,
   `e2e/` drives the built app in CI on every release pull request: every page
   opens without an error, and the bucket, goal, budget-template, encryption
-  and restore forms are submitted. The account, holding, statement and
-  retirement-plan forms are not driven yet.
+  and restore forms are submitted, as are the account, income and budget-line
+  forms. The holding, statement and retirement-plan forms are not driven yet.
 
 ### 2. The newest screens are unexercised
 

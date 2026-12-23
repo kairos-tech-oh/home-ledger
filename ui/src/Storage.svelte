@@ -29,6 +29,7 @@
   import StoreForm from "./StoreForm.svelte";
   import { describe, kinds, storage, type Setup, type StoreConfig } from "./storage";
   import type { StoreStatus } from "./lib";
+  import { checklist, setChecklist } from "./checklist.svelte";
   import { privacy, reshuffle, setBlur, setDemo } from "./privacy.svelte";
 
   let {
@@ -460,6 +461,22 @@
               <option value="">No projection</option>
               {#each targetYears as year (year)}<option value={String(year)}>{year}</option>{/each}
             </select>
+          </div>
+          <div class="setting">
+            <div class="setting-text">
+              <label class="setting-name" for="checklist">Getting started checklist</label>
+              <p class="note">
+                Shows what is left to set up on the Dashboard, and points to the next step as
+                each one is done. It goes away by itself once everything is done.
+              </p>
+            </div>
+            <input
+              id="checklist"
+              type="checkbox"
+              class="switch"
+              checked={checklist.on}
+              onchange={(e) => setChecklist(e.currentTarget.checked)}
+            />
           </div>
         </div>
       {:else if section === "appearance"}

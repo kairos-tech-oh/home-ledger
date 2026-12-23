@@ -10,6 +10,12 @@ described here but have no tags of their own.
 
 ## [Unreleased]
 
+### Added
+- **A getting started checklist** on the Dashboard of a new ledger: income,
+  accounts, a budget, buckets, and optionally a first transaction. Each is
+  ticked off as the ledger gains it, and a pop-up then offers to open the page
+  for the next one. Turn it off, or back on, under Settings → General.
+
 ## [0.6.1] - 2026-12-22
 
 ### Added
