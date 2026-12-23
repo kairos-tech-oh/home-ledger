@@ -32,7 +32,7 @@
     stepsOf,
     wantsChecklist,
     type Step,
-  } from "./checklist.svelte";
+  } from "./setup-steps.svelte";
   import { encryption } from "./encryption";
   import { ledger as ledgerApi, money, type LedgerView } from "./ledger";
   import { storage, type Setup } from "./storage";

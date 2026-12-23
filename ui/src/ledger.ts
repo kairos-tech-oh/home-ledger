@@ -223,6 +223,21 @@ export interface GoalView {
   saved: string;
   progress: number | null;
   remaining: string | null;
+  /** `yyyy-mm-dd`, or empty when the goal has no date. */
+  targetDate: string;
+}
+
+/** How a goal with a target and a date is doing, as of today on this machine. */
+export interface GoalPaceView {
+  id: string;
+  status: "reached" | "on-track" | "behind" | "overdue" | "not-linked";
+  monthsLeft: number;
+  neededMonthly: string | null;
+  /** Null when no budget line feeds the bucket. */
+  goingIn: string | null;
+  /** What the bucket will hold on the date. */
+  projected: string;
+  shortfall: string | null;
 }
 
 export interface GoalTotalsView {
@@ -1053,6 +1068,8 @@ export const restore = {
 
 export const ledger = {
   read: () => invoke<LedgerView>("ledger"),
+  /** Every goal with both a target and a date. */
+  goalPaces: () => invoke<GoalPaceView[]>("goal_paces", { today: localToday() }),
   history: () => invoke<HistoryView>("history"),
   /** Reads one machine's plain history as it is and encrypts it in place. */
   historyTrust: (install: string) => invoke<number>("history_trust", { install }),

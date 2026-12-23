@@ -15,6 +15,11 @@ described here but have no tags of their own.
   accounts, a budget, buckets, and optionally a first transaction. Each is
   ticked off as the ledger gains it, and a pop-up then offers to open the page
   for the next one. Turn it off, or back on, under Settings → General.
+- **Goals with a date.** Give a goal a "wanted by" date as well as a target,
+  and its card says what the bucket needs each month to get there, against
+  what the budget puts in, and whether that is on track or how far short it
+  will fall. Draws planned out of the bucket before the date are counted, the
+  same way Planning counts them. `hl goals` shows the date and the pace too.
 - **Undo from History.** Open a change on the History page and choose "Undo
   this change…" to take it back: a record made is deleted again, an edit's
   fields are put back, a deleted record returns under its own id, and money

@@ -1,6 +1,15 @@
 <script lang="ts">
   import Modal from "./Modal.svelte";
-  import { ledger, money, wholeMoney, type BucketView, type GoalTotalsView, type GoalView } from "./ledger";
+  import {
+    ledger,
+    localToday,
+    money,
+    wholeMoney,
+    type BucketView,
+    type GoalPaceView,
+    type GoalTotalsView,
+    type GoalView,
+  } from "./ledger";
   import { largestFirst } from "./order";
 
   let {
@@ -25,10 +34,33 @@
   let target = $state("");
   let bucketId = $state("");
   let notes = $state("");
+  let targetDate = $state("");
 
   const open = $derived(adding || editing !== null || confirmDelete !== null);
   const bucketChoices = $derived(largestFirst(buckets));
   const chosen = $derived(buckets.find((b) => b.id === bucketId) ?? null);
+
+  // The pace needs today's date on this machine, so it is asked for apart from
+  // the ledger, and again whenever the goals change.
+  let paces = $state<Record<string, GoalPaceView>>({});
+  $effect(() => {
+    void goals;
+    ledger
+      .goalPaces()
+      .then((list) => (paces = Object.fromEntries(list.map((p) => [p.id, p]))))
+      .catch(() => (paces = {}));
+  });
+
+  function day(iso: string): string {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+    if (!m) return iso;
+    return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).toLocaleDateString(undefined, {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+      timeZone: "UTC",
+    });
+  }
 
   function edit(goal: GoalView | null) {
     editing = goal;
@@ -39,6 +71,7 @@
     // A goal on a deleted bucket shows as unlinked rather than as a blank choice.
     bucketId = goal && goal.bucketName ? goal.bucketId : "";
     notes = goal?.notes ?? "";
+    targetDate = goal?.targetDate ?? "";
     error = "";
   }
 
@@ -75,6 +108,7 @@
           targetAmount: target.trim() === "" ? null : target.trim(),
           bucketId,
           notes: notes.trim(),
+          targetDate,
         },
       }),
     );
@@ -131,6 +165,13 @@
       <span>Target</span>
       <input bind:value={target} inputmode="decimal" placeholder="optional" />
     </label>
+    <label class="field">
+      <span>Wanted by</span>
+      <input type="date" bind:value={targetDate} min={editing ? undefined : localToday()} />
+    </label>
+    {#if targetDate && target.trim() === ""}
+      <p class="note">Give it a target too, and the goal shows what it needs each month to get there.</p>
+    {/if}
     <label class="field">
       <span>Saved in</span>
       <select bind:value={bucketId}>
@@ -216,6 +257,28 @@
               : `${wholeMoney(goal.remaining ?? "0")} to go`}
           </div>
         {/if}
+        {#if paces[goal.id]}
+          {@const pace = paces[goal.id]}
+          <div class="card-note pace {pace.status}" data-pace={pace.status}>
+            {#if pace.status === "on-track"}
+              <strong>On track</strong> for {day(goal.targetDate)} · needs
+              {wholeMoney(pace.neededMonthly ?? "0")} a month, {wholeMoney(pace.goingIn ?? "0")} going in
+            {:else if pace.status === "behind"}
+              <strong>Behind</strong> for {day(goal.targetDate)} · needs
+              {wholeMoney(pace.neededMonthly ?? "0")} a month,
+              {pace.goingIn === null ? "nothing feeds its bucket" : `${wholeMoney(pace.goingIn)} going in`}
+              · {wholeMoney(pace.shortfall ?? "0")} short by then
+            {:else if pace.status === "overdue"}
+              <strong>{day(goal.targetDate)} has passed</strong> · {wholeMoney(pace.shortfall ?? "0")} short
+            {:else if pace.status === "reached"}
+              Reached, wanted by {day(goal.targetDate)}
+            {:else}
+              Wanted by {day(goal.targetDate)} · link a bucket to see the pace
+            {/if}
+          </div>
+        {:else if goal.targetDate}
+          <div class="card-note">Wanted by {day(goal.targetDate)}</div>
+        {/if}
         {#if goal.notes}<div class="card-note clamp">{goal.notes}</div>{/if}
         <div class="card-actions">
           <button class="bare" onclick={() => edit(goal)} disabled={busy}>Edit</button>
@@ -247,6 +310,13 @@
   }
   .faint {
     color: var(--faint);
+  }
+  .pace.on-track strong {
+    color: var(--positive);
+  }
+  .pace.behind strong,
+  .pace.overdue strong {
+    color: var(--negative);
   }
   .clamp {
     display: -webkit-box;

@@ -1444,6 +1444,34 @@ mod tests {
     }
 
     #[test]
+    fn a_goal_keeps_a_real_date_and_drops_one_that_does_not_exist() {
+        let mut ledger = Ledger::default();
+        let id = make(
+            &mut ledger,
+            Kind::Goal,
+            json!({ "name": "Roof", "targetAmount": 9000, "targetDate": "2028-06-30" }),
+        );
+        assert_eq!(ledger.goals[0].target_date, "2028-06-30");
+
+        for bad in ["2028-02-30", "June 2028", "2028-6-30"] {
+            writer()
+                .apply(
+                    &mut ledger,
+                    &Op::Set {
+                        kind: Kind::Goal,
+                        id: id.clone(),
+                        record: json!({ "targetDate": bad }),
+                    },
+                )
+                .expect("a bad date is cleaned, not refused");
+            assert_eq!(ledger.goals[0].target_date, "", "{bad}");
+        }
+        // No date is no field, so a document from before dates reads back as it was.
+        let stored = serde_json::to_value(&ledger.goals[0]).unwrap();
+        assert!(stored.get("targetDate").is_none());
+    }
+
+    #[test]
     fn a_field_left_out_of_an_update_keeps_what_was_stored() {
         // The rule that matters most: saving an account from one editor must
         // not erase what another editor set on it.
