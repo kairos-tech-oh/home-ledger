@@ -29,7 +29,7 @@
   import StoreForm from "./StoreForm.svelte";
   import { describe, kinds, storage, type Setup, type StoreConfig } from "./storage";
   import type { StoreStatus } from "./lib";
-  import { checklist, setChecklist } from "./checklist.svelte";
+  import { checklist, setChecklist } from "./setup-steps.svelte";
   import { privacy, reshuffle, setBlur, setDemo } from "./privacy.svelte";
 
   let {

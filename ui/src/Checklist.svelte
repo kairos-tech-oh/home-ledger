@@ -1,6 +1,6 @@
 <script lang="ts">
   // What is left to set up, on the dashboard until it is done or hidden.
-  import type { Step } from "./checklist.svelte";
+  import type { Step } from "./setup-steps.svelte";
 
   let {
     steps,
