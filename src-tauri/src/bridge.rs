@@ -125,6 +125,7 @@ forward! {
         -> st::Connected => st::connect_drive;
 
     ledger() -> v::LedgerView => v::ledger;
+    goal_paces(today: String) -> Vec<v::GoalPaceView> => v::goal_paces;
     bucket_detail(id: String, today: String, offset_minutes: i64)
         -> bd::BucketDetail => bd::bucket_detail;
     history() -> v::HistoryView => v::history;

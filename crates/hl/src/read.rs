@@ -217,10 +217,25 @@ pub async fn income(s: &Session) -> Outcome {
 
 pub async fn goals(s: &Session) -> Outcome {
     let v = s.view().await?;
+    let paces = ledger_app::views::goal_paces(&s.state, Session::today().0)
+        .await
+        .unwrap_or_default();
     show(s.json, &v.goals, |goals| {
-        let mut t =
-            Table::new(&["Goal", "Saved", "Target", "Progress", "Bucket"]).figures(&[1, 2, 3]);
+        let mut t = Table::new(&[
+            "Goal", "Saved", "Target", "Progress", "By", "Pace", "Bucket",
+        ])
+        .figures(&[1, 2, 3]);
         for g in goals {
+            let pace = paces.iter().find(|p| p.id == g.id).map(|p| match p.status {
+                "on-track" => "on track".to_string(),
+                "behind" => format!(
+                    "behind, {} short",
+                    money(p.shortfall.as_deref().unwrap_or("0"))
+                ),
+                "overdue" => "date passed".to_string(),
+                "not-linked" => "no bucket".to_string(),
+                other => other.to_string(),
+            });
             t.row(vec![
                 g.name.clone(),
                 money(&g.saved),
@@ -228,6 +243,12 @@ pub async fn goals(s: &Session) -> Outcome {
                 g.progress
                     .map(|p| format!("{p:.1}%"))
                     .unwrap_or_else(|| "—".into()),
+                if g.target_date.is_empty() {
+                    "—".into()
+                } else {
+                    g.target_date.clone()
+                },
+                pace.unwrap_or_else(|| "—".into()),
                 g.bucket_name.clone(),
             ]);
         }

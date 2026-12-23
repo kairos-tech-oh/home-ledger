@@ -1,7 +1,7 @@
 <script lang="ts">
   // Shown as each getting-started step is done, pointing to the next one.
   import Modal from "./Modal.svelte";
-  import type { Step } from "./checklist.svelte";
+  import type { Step } from "./setup-steps.svelte";
 
   let {
     finished,
