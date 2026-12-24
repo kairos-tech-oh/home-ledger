@@ -232,7 +232,10 @@ export interface Cover {
 export interface EarnerView {
   owner: string;
   monthly: string;
+  /** The share of the household's costs carried: chosen, or by income. */
   percent: number;
+  /** The share of the household's income earned. */
+  incomePercent: number;
   paychecksPerMonth: number;
   streams: number;
 }
@@ -666,6 +669,9 @@ export interface LedgerView {
   retirement: RetirementView[];
   reconciliations: ReconciliationView[];
   earners: EarnerView[];
+  /** The split chosen on the Income page, and whether it is the one in use. */
+  incomeSplit: { owner: string; percent: string }[];
+  incomeSplitInUse: boolean;
   goals: GoalView[];
   goalTotals: GoalTotalsView;
   templates: TemplateView[];
@@ -787,6 +793,7 @@ export type Op =
   | { op: "type-delete"; list: "budget" | "investment"; name: string }
   | { op: "dashboard-set"; dashboard: { v: 1; widgets: Widget[] } }
   | { op: "account-order-set"; order: string[] }
+  | { op: "income-split-set"; shares: { owner: string; percent: string }[] }
   | { op: "theme-set"; theme: ColorTheme }
   | { op: "theme-delete"; id: string }
   | { op: "style-set"; style: PackStyle }

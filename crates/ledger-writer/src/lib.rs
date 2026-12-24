@@ -24,6 +24,7 @@ mod themes;
 mod types;
 pub mod undo;
 
+pub use layout::IncomeShareIn;
 pub use types::TypeList;
 
 use ledger_domain::records::{AuditChange, AuditEntry, caps};
@@ -250,6 +251,12 @@ pub enum Op {
         #[serde(default)]
         order: Vec<String>,
     },
+    /// How the household's costs are split between earners; empty to split
+    /// them by income again.
+    IncomeSplitSet {
+        #[serde(default)]
+        shares: Vec<IncomeShareIn>,
+    },
     /// Add a colour theme, or replace the one with the same id.
     ThemeSet {
         theme: Value,
@@ -381,6 +388,7 @@ impl Writer {
             Op::TypeDelete { list, name } => self.type_delete(ledger, *list, name)?,
             Op::DashboardSet { dashboard } => self.dashboard_set(ledger, dashboard)?,
             Op::AccountOrderSet { order } => self.account_order_set(ledger, order)?,
+            Op::IncomeSplitSet { shares } => self.income_split_set(ledger, shares)?,
             Op::ThemeSet { theme } => self.theme_set(ledger, theme)?,
             Op::ThemeDelete { id } => self.theme_delete(ledger, id)?,
             Op::StyleSet { style } => self.style_set(ledger, style)?,
