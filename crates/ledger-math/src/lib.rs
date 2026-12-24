@@ -15,6 +15,7 @@ pub mod cashflow;
 pub mod dashboard;
 pub mod payday;
 pub mod planning;
+pub mod retirement;
 pub mod shortfall;
 pub mod snapshots;
 pub mod spending;
@@ -460,6 +461,8 @@ pub struct RetirementStanding {
     /// What budget lines aimed at this account add each month.
     pub from_budget: Money,
     pub contributions: Money,
+    /// What the employer adds in an ordinary month now, by the plan's terms.
+    pub employer: Money,
 }
 
 /// Named directly, through a bucket linked to the account, or named for the
@@ -497,24 +500,45 @@ pub fn retirement_standing(ledger: &Ledger, account_id: &str) -> RetirementStand
     let from_budget: Money = retirement_budget_lines(ledger, account)
         .map(|b| b.monthly_amount)
         .sum();
+    let monthly = account
+        .retirement
+        .as_ref()
+        .and_then(|r| r.monthly_contribution)
+        .unwrap_or(Money::ZERO);
 
     RetirementStanding {
         value: Money::new(account.total.unwrap_or(Money::ZERO).inner() + held),
-        monthly: account
-            .retirement
-            .as_ref()
-            .and_then(|r| r.monthly_contribution)
-            .unwrap_or(Money::ZERO),
+        monthly,
         from_budget,
         contributions: account.contributions_amount.unwrap_or(Money::ZERO),
+        employer: Money::new(retirement_terms(ledger, account_id).month(0).employer),
     }
+}
+
+/// An account's plan terms, with what you put in now: typed on the account
+/// plus what the budget sends it.
+pub fn retirement_terms(ledger: &Ledger, account_id: &str) -> retirement::Terms {
+    let Some(account) = ledger.account(account_id) else {
+        return retirement::Terms::default();
+    };
+    let plan = account.retirement.as_ref();
+    let typed = plan
+        .and_then(|r| r.monthly_contribution)
+        .unwrap_or(Money::ZERO);
+    let from_budget: Money = retirement_budget_lines(ledger, account)
+        .map(|b| b.monthly_amount)
+        .sum();
+    retirement::Terms::of(plan, typed + from_budget)
 }
 
 /// What every retirement account together holds and receives each month.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct RetirementRollup {
     pub total: Money,
+    /// What you put in a month, typed and from the budget.
     pub monthly: Money,
+    /// What employers add in an ordinary month.
+    pub employer: Money,
     pub count: usize,
 }
 
@@ -524,6 +548,7 @@ pub fn retirement_rollup(ledger: &Ledger) -> RetirementRollup {
         let standing = retirement_standing(ledger, &account.id);
         out.total += standing.value;
         out.monthly += standing.monthly + standing.from_budget;
+        out.employer += standing.employer;
         out.count += 1;
     }
     out
@@ -541,15 +566,22 @@ pub struct ProjectionPoint {
     /// between two years and rounding it would move the figure.
     pub month: u32,
     pub value: Money,
+    /// Everything paid in so far, the employer's share included.
     pub contributed: Money,
+    /// The employer's share of `contributed`.
+    pub employer: Money,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ProjectionLine {
     pub rate: Decimal,
+    /// A point a year, plus the horizon.
     pub points: Vec<ProjectionPoint>,
+    /// A point every month, for reading the line at any date.
+    pub months: Vec<ProjectionPoint>,
     pub value: Money,
     pub contributed: Money,
+    pub employer: Money,
     pub growth: Money,
 }
 
@@ -557,7 +589,12 @@ pub struct ProjectionLine {
 pub struct Projection {
     pub years: Decimal,
     pub start: Money,
+    /// What you put in a month now.
     pub monthly: Money,
+    /// What employers add in an ordinary month now.
+    pub employer: Money,
+    /// True when a raise, a bonus or an employer's share is in the plan.
+    pub planned: bool,
     pub lines: Vec<ProjectionLine>,
 }
 
@@ -585,7 +622,11 @@ pub fn project_balance(
     annual_rate: Decimal,
     years: Decimal,
 ) -> Vec<ProjectionPoint> {
-    let every = project_monthly(start, monthly, annual_rate, years);
+    yearly(project_monthly(start, monthly, annual_rate, years))
+}
+
+/// A point a year from every month's, plus the last when it is not one.
+fn yearly(every: Vec<ProjectionPoint>) -> Vec<ProjectionPoint> {
     let last = every.last().map(|p| p.month).unwrap_or(0);
     every
         .into_iter()
@@ -599,48 +640,95 @@ pub fn project_monthly(
     annual_rate: Decimal,
     years: Decimal,
 ) -> Vec<ProjectionPoint> {
+    project_paid(start, annual_rate, years, |_| retirement::Paid {
+        you: monthly.inner(),
+        employer: Decimal::ZERO,
+    })
+}
+
+/// Compound `start` forward, adding what `paid_in` says goes in at the end
+/// of each month, counted from 1.
+pub fn project_paid(
+    start: Money,
+    annual_rate: Decimal,
+    years: Decimal,
+    paid_in: impl Fn(u32) -> retirement::Paid,
+) -> Vec<ProjectionPoint> {
     let months = months_in(years);
     let step = Decimal::ONE + annual_rate / Decimal::from(1200);
     let mut balance = start.inner();
     let mut contributed = Decimal::ZERO;
+    let mut employer = Decimal::ZERO;
     let mut points = vec![ProjectionPoint {
         month: 0,
         value: start,
         contributed: Money::ZERO,
+        employer: Money::ZERO,
     }];
 
     for month in 1..=months {
+        let paid = paid_in(month);
         // Held at eight places rather than at cents: rounding a running balance
         // to the penny every month compounds the rounding too.
-        balance = (balance * step + monthly.inner()).round_dp(8);
-        contributed += monthly.inner();
+        balance = (balance * step + paid.total()).round_dp(8);
+        contributed += paid.total();
+        employer += paid.employer;
         points.push(ProjectionPoint {
             month,
             value: Money::new(balance),
             contributed: Money::new(contributed),
+            employer: Money::new(employer),
         });
     }
     points
 }
 
 /// The retirement picture projected to a horizon, once per rate asked for.
+/// Each account's own terms decide what goes in each month: raises, a
+/// bonus and the employer's share as well as what you put in.
 pub fn retirement_projection(ledger: &Ledger, years: Decimal, rates: &[Decimal]) -> Projection {
     let rollup = retirement_rollup(ledger);
+    let terms: Vec<retirement::Terms> = ledger
+        .accounts
+        .iter()
+        .filter(|a| a.is_retirement())
+        .map(|a| retirement_terms(ledger, &a.id))
+        .collect();
+    let planned = ledger
+        .accounts
+        .iter()
+        .filter(|a| a.is_retirement())
+        .filter_map(|a| a.retirement.as_ref())
+        .any(|r| {
+            r.raise_percent.is_some()
+                || (r.bonus_percent.is_some() && r.salary.is_some())
+                || r.match_percent.is_some()
+                || (r.base_percent.is_some() && r.salary.is_some())
+                || r.base_yearly.is_some()
+        });
+    let paid_in = |month: u32| {
+        terms
+            .iter()
+            .fold(retirement::Paid::default(), |t, a| t + a.in_month(month))
+    };
     let lines = rates
         .iter()
         .map(|&rate| {
-            let points = project_balance(rollup.total, rollup.monthly, rate, years);
-            let last = points.last().copied().unwrap_or(ProjectionPoint {
+            let months = project_paid(rollup.total, rate, years, paid_in);
+            let last = months.last().copied().unwrap_or(ProjectionPoint {
                 month: 0,
                 value: rollup.total,
                 contributed: Money::ZERO,
+                employer: Money::ZERO,
             });
             ProjectionLine {
                 rate,
                 value: last.value,
                 contributed: last.contributed,
+                employer: last.employer,
                 growth: last.value - rollup.total - last.contributed,
-                points,
+                points: yearly(months.clone()),
+                months,
             }
         })
         .collect();
@@ -649,6 +737,8 @@ pub fn retirement_projection(ledger: &Ledger, years: Decimal, rates: &[Decimal])
         years,
         start: rollup.total,
         monthly: rollup.monthly,
+        employer: rollup.employer,
+        planned,
         lines,
     }
 }
@@ -1399,6 +1489,43 @@ mod tests {
         assert_eq!(line.value, Money::new(dec!(34_581.90)));
         assert_eq!(line.contributed, Money::from(12_000));
         assert_eq!(line.growth, Money::new(dec!(12_581.90)));
+    }
+
+    #[test]
+    fn the_employers_share_and_a_raise_go_in_and_are_counted_apart() {
+        let mut ledger = Ledger::default();
+        ledger.accounts.push(Account {
+            id: "r1".into(),
+            kind: "retirement-traditional".into(),
+            total: Some(Money::from(10_000)),
+            retirement: Some(ledger_domain::records::Retirement {
+                monthly_contribution: Some(Money::from(500)),
+                salary: Some(Money::from(120_000)),
+                raise_percent: Some(Money::from(10)),
+                match_percent: Some(Money::from(100)),
+                match_limit_percent: Some(Money::from(5)),
+                base_percent: Some(Money::from(3)),
+                base_salary_cap: Some(Money::from(100_000)),
+                ..Default::default()
+            }),
+            ..Default::default()
+        });
+
+        let projection = retirement_projection(&ledger, Decimal::from(2), &[dec!(0)]);
+        let line = &projection.lines[0];
+        assert!(projection.planned);
+        assert_eq!(projection.monthly, Money::from(500));
+        assert_eq!(projection.employer, Money::from(500 + 250));
+        // Year one: 500 in, 750 from the employer. Year two after a 10% raise:
+        // 550 in, 550 matched (5% of 11,000 is 550) and 250 at the capped base.
+        let you = 12 * 500 + 12 * 550;
+        let employer = 12 * 750 + 12 * 800;
+        assert_eq!(line.contributed, Money::from(you + employer));
+        assert_eq!(line.employer, Money::from(employer));
+        // At no growth the balance is what went in.
+        assert_eq!(line.value, Money::from(10_000 + you + employer));
+        assert_eq!(line.months.len(), 25);
+        assert_eq!(line.points.len(), 3);
     }
 
     #[test]

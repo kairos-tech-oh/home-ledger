@@ -280,6 +280,7 @@ pub fn retirement(mut block: Retirement, now: &str) -> Result<Retirement, WriteE
         }
         seen.push(sleeve.id.clone());
         sleeve.asset_class = one_of(&sleeve.asset_class, ASSET_CLASSES, "");
+        sleeve.holding_id = valid_id(&sleeve.holding_id);
         sleeves.push(sleeve);
     }
     // Under 100 is a partial picture; over 100 would make the mix chart lie.
@@ -295,10 +296,22 @@ pub fn retirement(mut block: Retirement, now: &str) -> Result<Retirement, WriteE
     if block.monthly_contribution.is_some_and(|m| m.is_negative()) {
         return refuse("a monthly contribution cannot be negative");
     }
+    block.salary = plan_figure(block.salary, "the salary", None)?;
+    block.raise_percent = plan_figure(block.raise_percent, "the yearly raise", Some(100))?;
+    block.bonus_percent = plan_figure(block.bonus_percent, "the bonus", Some(1000))?;
+    block.match_percent = plan_figure(block.match_percent, "the employer match", Some(1000))?;
+    block.match_limit_percent =
+        plan_figure(block.match_limit_percent, "the match limit", Some(100))?;
+    block.base_percent = plan_figure(block.base_percent, "the employer's base share", Some(100))?;
+    block.base_salary_cap = plan_figure(block.base_salary_cap, "the pay cap", None)?;
+    block.base_yearly = plan_figure(block.base_yearly, "the employer's yearly sum", None)?;
+
     block.accrued_through = month_key(&block.accrued_through);
     // Switched on with no start month would accrue from nothing, so the clock
     // starts now; switched off clears it, so no dead months are caught up later.
-    let contributes = block.monthly_contribution.is_some_and(|m| !m.is_zero());
+    let contributes = block.monthly_contribution.is_some_and(|m| !m.is_zero())
+        || block.base_yearly.is_some()
+        || (block.base_percent.is_some() && block.salary.is_some());
     if block.auto_contribute && contributes && block.accrued_through.is_empty() {
         block.accrued_through = now.to_string();
     }
@@ -306,6 +319,28 @@ pub fn retirement(mut block: Retirement, now: &str) -> Result<Retirement, WriteE
         block.accrued_through.clear();
     }
     Ok(block)
+}
+
+/// One figure of a retirement plan: at cents, never negative, at most
+/// `most` when it is a percent, and none rather than zero, so an emptied
+/// field leaves no trace in the document.
+fn plan_figure(
+    figure: Option<Money>,
+    what: &str,
+    most: Option<i64>,
+) -> Result<Option<Money>, WriteError> {
+    let Some(figure) = cents_opt(figure) else {
+        return Ok(None);
+    };
+    if figure.is_negative() {
+        return refuse(format!("{what} cannot be negative"));
+    }
+    if let Some(most) = most
+        && figure > Money::from(most)
+    {
+        return refuse(format!("{what} cannot be more than {most}%"));
+    }
+    Ok((!figure.is_zero()).then_some(figure))
 }
 
 fn trade(mut record: Trade) -> Option<Trade> {

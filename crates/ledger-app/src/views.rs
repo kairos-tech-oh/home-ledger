@@ -218,6 +218,19 @@ pub struct SleeveView {
     pub name: String,
     pub percent: String,
     pub asset_class: String,
+    /// The holding this share of each top-up buys, or empty for cash.
+    pub holding_id: String,
+}
+
+/// A holding a retirement account's weights can buy into.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HoldingChoice {
+    pub id: String,
+    pub name: String,
+    pub ticker: String,
+    /// Whether it has a price a top-up can buy at.
+    pub priced: bool,
 }
 
 #[derive(Serialize)]
@@ -239,6 +252,21 @@ pub struct RetirementView {
     pub accrued_through: String,
     pub sleeves: Vec<SleeveView>,
     pub holdings: usize,
+    /// The holdings on this account, for a weight to buy into.
+    pub holding_choices: Vec<HoldingChoice>,
+    /// What the employer adds in an ordinary month now, and in a year with
+    /// the bonus.
+    pub employer: String,
+    pub employer_yearly: String,
+    // The plan's terms as typed, for the editor.
+    pub salary: Option<String>,
+    pub raise_percent: Option<String>,
+    pub bonus_percent: Option<String>,
+    pub match_percent: Option<String>,
+    pub match_limit_percent: Option<String>,
+    pub base_percent: Option<String>,
+    pub base_salary_cap: Option<String>,
+    pub base_yearly: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -806,6 +834,7 @@ fn retirement_of(doc: &Ledger) -> Vec<RetirementView> {
                                 name: s.name.clone(),
                                 percent: amount(s.percent),
                                 asset_class: s.asset_class.clone(),
+                                holding_id: s.holding_id.clone(),
                             })
                             .collect()
                     })
@@ -815,6 +844,29 @@ fn retirement_of(doc: &Ledger) -> Vec<RetirementView> {
                     .iter()
                     .filter(|h| h.account_id == account.id)
                     .count(),
+                holding_choices: doc
+                    .investments
+                    .iter()
+                    .filter(|h| h.account_id == account.id)
+                    .map(|h| HoldingChoice {
+                        id: h.id.clone(),
+                        name: h.name.clone(),
+                        ticker: h.ticker.clone(),
+                        priced: h.price.unwrap_or(h.avg_cost) > Money::ZERO,
+                    })
+                    .collect(),
+                employer: amount(standing.employer),
+                employer_yearly: amount(Money::new(
+                    ledger_math::retirement_terms(doc, &account.id).employer_yearly(),
+                )),
+                salary: block.and_then(|b| b.salary).map(amount),
+                raise_percent: block.and_then(|b| b.raise_percent).map(amount),
+                bonus_percent: block.and_then(|b| b.bonus_percent).map(amount),
+                match_percent: block.and_then(|b| b.match_percent).map(amount),
+                match_limit_percent: block.and_then(|b| b.match_limit_percent).map(amount),
+                base_percent: block.and_then(|b| b.base_percent).map(amount),
+                base_salary_cap: block.and_then(|b| b.base_salary_cap).map(amount),
+                base_yearly: block.and_then(|b| b.base_yearly).map(amount),
             }
         })
         .collect()
@@ -1172,6 +1224,7 @@ pub struct ProjectionPointView {
 pub struct ProjectionMonthView {
     pub value: String,
     pub contributed: String,
+    pub employer: String,
     pub growth: String,
 }
 
@@ -1183,6 +1236,7 @@ pub struct ProjectionLineView {
     pub months: Vec<ProjectionMonthView>,
     pub value: String,
     pub contributed: String,
+    pub employer: String,
     pub growth: String,
 }
 
@@ -1195,6 +1249,10 @@ pub struct ProjectionView {
     pub start_month: i64,
     pub start: String,
     pub monthly: String,
+    /// What employers add in an ordinary month now.
+    pub employer: String,
+    /// True when raises, a bonus or an employer's share are projected.
+    pub planned: bool,
     pub lines: Vec<ProjectionLineView>,
 }
 
@@ -1244,6 +1302,8 @@ pub fn projection_view(
         start_month,
         start: amount(start),
         monthly: amount(projected.monthly),
+        employer: amount(projected.employer),
+        planned: projected.planned,
         lines: projected
             .lines
             .into_iter()
@@ -1251,6 +1311,7 @@ pub fn projection_view(
                 rate: line.rate.normalize().to_string(),
                 value: amount(line.value),
                 contributed: amount(line.contributed),
+                employer: amount(line.employer),
                 growth: amount(line.growth),
                 points: line
                     .points
@@ -1260,11 +1321,13 @@ pub fn projection_view(
                         value: amount(p.value),
                     })
                     .collect(),
-                months: ledger_math::project_monthly(start, projected.monthly, line.rate, years)
+                months: line
+                    .months
                     .into_iter()
                     .map(|p| ProjectionMonthView {
                         value: amount(p.value),
                         contributed: amount(p.contributed),
+                        employer: amount(p.employer),
                         growth: amount(p.value - start - p.contributed),
                     })
                     .collect(),

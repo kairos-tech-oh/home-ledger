@@ -37,6 +37,18 @@ described here but have no tags of their own.
   later edit is never lost. Once undone, a change is closed: undoing the
   undo puts it back, and from then on that newest step is the one to undo.
   Works for changes made from this version on.
+- **Pay, raises, bonuses and the employer's share in retirement plans.** Plan
+  on a retirement account now takes a salary, the raise expected each year, a
+  yearly bonus, an employer match (a share of what you put in, up to a share
+  of pay) and an employer base share of pay that is added whatever you put
+  in, counting pay up to a cap, or a fixed sum a year. The projection grows
+  pay and your contribution with each raise, adds the bonus once a year, and
+  splits what was paid in between you and the employer. Automatic top-ups add
+  the employer's share too.
+- **Top-ups buy your funds.** A target weight on a retirement account can name
+  one of the account's holdings, and that share of each automatic top-up buys
+  it at its price, recorded as a trade; the rest stays cash on the account.
+  "+ This account's holdings" adds a weight for each fund the account holds.
 
 ### Changed
 - **Buckets are grouped by the account they are kept in**, the way Accounts
@@ -46,6 +58,8 @@ described here but have no tags of their own.
 - **The daily spending calendar** on the Spending page names a day's total
   and number of charges right beside the square you point at, and a click
   lists that day's charges.
+- **The retirement projection follows a saved plan at once.** It used to keep
+  the figures it opened with until the page was left and opened again.
 
 ## [0.6.1] - 2026-12-22
 

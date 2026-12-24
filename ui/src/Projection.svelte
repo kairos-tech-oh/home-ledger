@@ -1,6 +1,9 @@
 <script lang="ts">
   import { ledger, wholeMoney, type ProjectionView } from "./ledger";
 
+  // Bumped on every reload, so a saved plan redraws the chart.
+  let { revision = 0 }: { revision?: number } = $props();
+
   const colours = ["#7c9ef8", "#34d399", "#fbbf24", "#f472b6"];
   const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const padTop = 10;
@@ -15,6 +18,7 @@
   let dateW = $state(0);
 
   $effect(() => {
+    void revision;
     ledger
       .projection()
       .then((found) => {
@@ -55,7 +59,13 @@
   const cards = $derived(
     (projection?.lines ?? []).map((line) => {
       const at = hovering ? line.months[hoverMonths] : line;
-      return { rate: line.rate, value: at.value, contributed: at.contributed, growth: at.growth };
+      return {
+        rate: line.rate,
+        value: at.value,
+        you: (Number(at.contributed) - Number(at.employer)).toFixed(2),
+        employer: at.employer,
+        growth: at.growth,
+      };
     }),
   );
   const columns = $derived(Math.max(1, Math.floor(width / 180)));
@@ -150,7 +160,9 @@
           <div class="rate" style:color={colours[i % colours.length]}>{card.rate}% A YEAR</div>
           <div class="value">{wholeMoney(card.value)}</div>
           <div class="split">
-            {wholeMoney(card.contributed)} paid in · {wholeMoney(card.growth)} growth
+            {wholeMoney(card.you)} paid in
+            {#if Number(card.employer) > 0} · {wholeMoney(card.employer)} employer{/if}
+            · {wholeMoney(card.growth)} growth
           </div>
         </div>
       {/each}
@@ -158,8 +170,14 @@
 
     <p class="footnote">
       From {wholeMoney(projection.start)} today with {wholeMoney(projection.monthly)} a month
-      going in. Contributions are held flat: no raise, no rebalance, no employer match beyond
-      what you record.
+      going in{#if Number(projection.employer) > 0}
+        and {wholeMoney(projection.employer)} from employers{/if}.
+      {#if projection.planned}
+        Raises, bonuses and employer shares follow each account's plan; yearly contribution
+        limits are not applied.
+      {:else}
+        Contributions are held flat: add pay, raises and an employer match under Plan.
+      {/if}
     </p>
   {/if}
 </div>

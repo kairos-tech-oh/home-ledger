@@ -96,8 +96,10 @@ red is money owed, a pill's colour is its category.
   5D/1M/1Y/5Y), the position, the trades, and a note when the ledger's price has
   drifted from the market.
 - **Retirement** — each account's plan: monthly contribution, automatic top-ups
-  and target weights. Top-ups due are added once at launch, as the prototype
-  does, and on demand. Plus the plugin's projection chart: 4, 6, 8 and 10% to
+  and target weights, plus salary, a yearly raise, a bonus, an employer match
+  and an employer base share. Top-ups due are added once at launch, as the
+  prototype does, and on demand; they include the employer's share, and a
+  weight that names a holding buys its share of the top-up into it. Plus the plugin's projection chart: 4, 6, 8 and 10% to
   the target year set in Settings > Retirement (per machine, seeded once from
   the plugin's prefs), with the same hover, rate cards and footnote. The
   figures match the plugin to the dollar; the cents differ as PORT.md records.
