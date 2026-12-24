@@ -353,6 +353,107 @@ pub fn decide(standing: Standing, force: bool) -> Outcome {
     }
 }
 
+// ------------------------------------------------------------ signing in
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Connected {
+    pub label: String,
+    pub setup: Setup,
+}
+
+/// Connect a Google Drive by signing in.
+///
+/// Opens the browser, waits on a loopback port for the code to come back,
+/// trades it for a refresh token, and keeps that in the keychain. The store
+/// joins as a backup; making it the source of truth is a separate decision.
+pub async fn connect_drive(
+    state: &AppState,
+    client_id: String,
+    file_name: String,
+    label: String,
+) -> Answer<Connected> {
+    let client_id = client_id.trim().to_string();
+    if client_id.is_empty() {
+        return Err(CommandError::Message(
+            "a Google OAuth client id is required; create one of type \
+             \"Desktop app\" in your own Google Cloud project"
+                .into(),
+        ));
+    }
+    let file_name = {
+        let trimmed = file_name.trim();
+        if trimmed.is_empty() {
+            "home-ledger.json".to_string()
+        } else {
+            trimmed.to_string()
+        }
+    };
+
+    if !state.keychain_available {
+        tracing::warn!("no keychain: this sign-in will not survive the app closing");
+    }
+
+    let provider = oauth::Provider::google_drive();
+    let pkce = oauth::Pkce::new();
+    let csrf = oauth::new_state();
+
+    let redirect = oauth::bind_loopback()
+        .await
+        .map_err(|e| CommandError::Message(e.to_string()))?;
+
+    // Kept before the listener is consumed: the exchange has to present the
+    // same redirect the authorize step used, or Google refuses it.
+    let redirect_uri = redirect.uri.clone();
+
+    let url = oauth::authorize_url(&provider, &client_id, &redirect_uri, &pkce, &csrf);
+    oauth::open_in_browser(&url).map_err(|e| CommandError::Message(e.to_string()))?;
+
+    let code = redirect
+        .wait_for_code(&csrf)
+        .await
+        .map_err(|e| CommandError::Message(e.to_string()))?;
+
+    let client = reqwest::Client::new();
+    let (_access, refresh_token) =
+        oauth::exchange_code(&client, &provider, &client_id, &redirect_uri, &code, &pkce)
+            .await
+            .map_err(|e| CommandError::Message(e.to_string()))?;
+
+    let store = StoreConfig {
+        id: ledger_domain::new_id(),
+        label: {
+            let trimmed = label.trim();
+            if trimmed.is_empty() {
+                "Google Drive".to_string()
+            } else {
+                trimmed.to_string()
+            }
+        },
+        settings: ledger_config::Settings::GoogleDrive {
+            file_name,
+            client_id,
+        },
+        accept_risk: false,
+    };
+
+    // The token goes in before the store, since a store that cannot be built
+    // must not reach the configuration.
+    state
+        .secrets
+        .set(&store.id, &Secret::OAuth { refresh_token })?;
+
+    let label = store.label.clone();
+    let mut config = state.config().await;
+    config.stores.push(store);
+    state.reconfigure(config).await?;
+
+    Ok(Connected {
+        label,
+        setup: setup(state).await?,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -455,105 +556,4 @@ mod tests {
             assert!(message.contains("promote again"), "{message}");
         }
     }
-}
-
-// ------------------------------------------------------------ signing in
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Connected {
-    pub label: String,
-    pub setup: Setup,
-}
-
-/// Connect a Google Drive by signing in.
-///
-/// Opens the browser, waits on a loopback port for the code to come back,
-/// trades it for a refresh token, and keeps that in the keychain. The store
-/// joins as a backup; making it the source of truth is a separate decision.
-pub async fn connect_drive(
-    state: &AppState,
-    client_id: String,
-    file_name: String,
-    label: String,
-) -> Answer<Connected> {
-    let client_id = client_id.trim().to_string();
-    if client_id.is_empty() {
-        return Err(CommandError::Message(
-            "a Google OAuth client id is required; create one of type \
-             \"Desktop app\" in your own Google Cloud project"
-                .into(),
-        ));
-    }
-    let file_name = {
-        let trimmed = file_name.trim();
-        if trimmed.is_empty() {
-            "home-ledger.json".to_string()
-        } else {
-            trimmed.to_string()
-        }
-    };
-
-    if !state.keychain_available {
-        tracing::warn!("no keychain: this sign-in will not survive the app closing");
-    }
-
-    let provider = oauth::Provider::google_drive();
-    let pkce = oauth::Pkce::new();
-    let csrf = oauth::new_state();
-
-    let redirect = oauth::bind_loopback()
-        .await
-        .map_err(|e| CommandError::Message(e.to_string()))?;
-
-    // Kept before the listener is consumed: the exchange has to present the
-    // same redirect the authorize step used, or Google refuses it.
-    let redirect_uri = redirect.uri.clone();
-
-    let url = oauth::authorize_url(&provider, &client_id, &redirect_uri, &pkce, &csrf);
-    oauth::open_in_browser(&url).map_err(|e| CommandError::Message(e.to_string()))?;
-
-    let code = redirect
-        .wait_for_code(&csrf)
-        .await
-        .map_err(|e| CommandError::Message(e.to_string()))?;
-
-    let client = reqwest::Client::new();
-    let (_access, refresh_token) =
-        oauth::exchange_code(&client, &provider, &client_id, &redirect_uri, &code, &pkce)
-            .await
-            .map_err(|e| CommandError::Message(e.to_string()))?;
-
-    let store = StoreConfig {
-        id: ledger_domain::new_id(),
-        label: {
-            let trimmed = label.trim();
-            if trimmed.is_empty() {
-                "Google Drive".to_string()
-            } else {
-                trimmed.to_string()
-            }
-        },
-        settings: ledger_config::Settings::GoogleDrive {
-            file_name,
-            client_id,
-        },
-        accept_risk: false,
-    };
-
-    // The token goes in before the store, since a store that cannot be built
-    // must not reach the configuration.
-    state
-        .secrets
-        .set(&store.id, &Secret::OAuth { refresh_token })?;
-
-    let label = store.label.clone();
-    let mut config = state.config().await;
-    config.stores.push(store);
-    state.reconfigure(config).await?;
-
-    Ok(Connected {
-        label,
-        setup: setup(state).await?,
-    })
 }
