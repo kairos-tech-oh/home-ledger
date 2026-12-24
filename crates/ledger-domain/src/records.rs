@@ -159,6 +159,11 @@ pub struct Sleeve {
     pub name: String,
     pub percent: Money,
     pub asset_class: String,
+    /// The holding on the same account that this share of each automatic
+    /// top-up buys. Absent rather than empty when unset, so a document
+    /// written before this field reads and writes back unchanged.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub holding_id: String,
 }
 
 /// A retirement schedule. Kept only for a retirement account type and dropped
@@ -173,6 +178,35 @@ pub struct Retirement {
     pub accrued_through: String,
     #[serde(default)]
     pub sleeves: Vec<Sleeve>,
+
+    // What the job behind the account adds. All optional, and absent rather
+    // than empty when unset, so a document written before them reads and
+    // writes back unchanged.
+    /// Yearly pay before tax, for the employer's share and the bonus.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub salary: Option<Money>,
+    /// The raise expected each year, in percent. Pay and the contribution
+    /// both grow by it in the projection.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub raise_percent: Option<Money>,
+    /// A yearly bonus, in percent of pay, contributed to at the same rate.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bonus_percent: Option<Money>,
+    /// The employer adds this percent of what you put in...
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub match_percent: Option<Money>,
+    /// ...on what you put in up to this percent of pay.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub match_limit_percent: Option<Money>,
+    /// The employer adds this percent of pay whatever you put in...
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub base_percent: Option<Money>,
+    /// ...counting pay only up to this much a year.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub base_salary_cap: Option<Money>,
+    /// A fixed yearly sum the employer adds whatever you put in.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub base_yearly: Option<Money>,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]

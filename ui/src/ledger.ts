@@ -136,6 +136,16 @@ export interface SleeveView {
   name: string;
   percent: string;
   assetClass: string;
+  /** The holding this share of each top-up buys, or "" to keep it as cash. */
+  holdingId: string;
+}
+
+export interface HoldingChoice {
+  id: string;
+  name: string;
+  ticker: string;
+  /** Whether it has a price a top-up can buy at. */
+  priced: boolean;
 }
 
 export interface RetirementView {
@@ -152,6 +162,18 @@ export interface RetirementView {
   accruedThrough: string;
   sleeves: SleeveView[];
   holdings: number;
+  holdingChoices: HoldingChoice[];
+  /** What the employer adds in an ordinary month now, and in a year with the bonus. */
+  employer: string;
+  employerYearly: string;
+  salary: string | null;
+  raisePercent: string | null;
+  bonusPercent: string | null;
+  matchPercent: string | null;
+  matchLimitPercent: string | null;
+  basePercent: string | null;
+  baseSalaryCap: string | null;
+  baseYearly: string | null;
 }
 
 export interface ReconLineView {
@@ -845,7 +867,9 @@ export interface ProjectionPointView {
 
 export interface ProjectionMonthView {
   value: string;
+  /** Everything paid in so far, the employer's share included. */
   contributed: string;
+  employer: string;
   growth: string;
 }
 
@@ -855,6 +879,7 @@ export interface ProjectionLineView {
   months: ProjectionMonthView[];
   value: string;
   contributed: string;
+  employer: string;
   growth: string;
 }
 
@@ -865,6 +890,10 @@ export interface ProjectionView {
   startMonth: number;
   start: string;
   monthly: string;
+  /** What employers add in an ordinary month now. */
+  employer: string;
+  /** True when raises, a bonus or an employer's share are projected. */
+  planned: boolean;
   lines: ProjectionLineView[];
 }
 

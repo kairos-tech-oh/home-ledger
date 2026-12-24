@@ -367,7 +367,7 @@
       onchanged={load}
     />
   {:else if tab === "retirement" && view}
-    <Retirement retirement={view.retirement} onchanged={load} />
+    <Retirement {revision} retirement={view.retirement} onchanged={load} />
   {:else if tab === "reconcile" && view}
     <Reconcile
       reconciliations={view.reconciliations}
