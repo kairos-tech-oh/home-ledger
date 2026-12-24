@@ -33,6 +33,7 @@ describe("the getting-started checklist", () => {
     await openPage("Cash flow", "Income");
     await press("+ Stream");
     await fill("Name", "Side work");
+    await press("A month");
     await fill("Monthly total", "200");
     await press("Save");
     await expectText("Side work");

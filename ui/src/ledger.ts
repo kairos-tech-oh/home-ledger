@@ -1214,13 +1214,18 @@ export const accountKinds = [
 ] as const;
 
 export const frequencies = [
-  { value: "weekly", label: "Weekly" },
-  { value: "biweekly", label: "Every 2 weeks" },
-  { value: "semimonthly", label: "Twice a month" },
-  { value: "monthly", label: "Monthly" },
-  { value: "quarterly", label: "Quarterly" },
-  { value: "annual", label: "Annually" },
+  { value: "weekly", label: "Weekly", perYear: 52 },
+  { value: "biweekly", label: "Every 2 weeks", perYear: 26 },
+  { value: "semimonthly", label: "Twice a month", perYear: 24 },
+  { value: "monthly", label: "Monthly", perYear: 12 },
+  { value: "quarterly", label: "Quarterly", perYear: 4 },
+  { value: "annual", label: "Annually", perYear: 1 },
 ] as const;
+
+/** Paychecks a year at this cadence; every two weeks when it is not known, as in the ledger. */
+export function paychecksPerYear(frequency: string): number {
+  return frequencies.find((f) => f.value === frequency)?.perYear ?? 26;
+}
 
 export const drawIntervals = [
   { value: "weekly", label: "Weekly" },
