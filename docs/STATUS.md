@@ -86,7 +86,7 @@ share would have proposed wiping the ledger.
 ### The screens
 
 Thirteen tabs: Dashboard, Accounts, Holdings, Retirement, Income, Budget,
-Buckets, Reconcile, Spending, Goals, Planning, History, Storage. Each
+Buckets, Statements, Spending, Goals, Planning, History, Storage. Each
 list-shaped tab toggles between cards and a table.
 Colour means something and only that: a name is white, green is money held,
 red is money owed, a pill's colour is its category.
@@ -103,7 +103,7 @@ red is money owed, a pill's colour is its category.
   the target year set in Settings > Retirement (per machine, seeded once from
   the plugin's prefs), with the same hover, rate cards and footnote. The
   figures match the plugin to the dollar; the cents differ as PORT.md records.
-- **Reconcile** — start and edit statements with their charges, settle one
+- **Statements** (formerly Reconcile) — start and edit card statements with their charges, settle one
   (buckets, source accounts and the card all move together), undo a settle
   exactly, delete an open one. Settle, undo and delete all ask first.
 - **Share prices** — a Finnhub key in the keychain, and a refresh that quotes

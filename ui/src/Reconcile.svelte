@@ -399,7 +399,7 @@
   {:else}
     <p class="empty">
       {reconciliations.length === 0
-        ? "No reconciliations yet."
+        ? "No statements yet."
         : "No open statements. Show settled to see the ones already paid."}
     </p>
   {/each}

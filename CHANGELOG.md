@@ -60,6 +60,10 @@ described here but have no tags of their own.
   lists that day's charges.
 - **The retirement projection follows a saved plan at once.** It used to keep
   the figures it opened with until the page was left and opened again.
+- **Reconcile is now called Statements**, in the menu, the getting started
+  checklist and the dashboard's "Card statements" widget, since what the page
+  holds is card statements and their charges. Nothing in the ledger changes,
+  and `hl` keeps its command names.
 
 ## [0.6.1] - 2026-12-22
 

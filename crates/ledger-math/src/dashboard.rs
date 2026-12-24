@@ -59,10 +59,10 @@ pub const KINDS: [Kind; 10] = [
     },
     Kind {
         kind: "reconciliation",
-        label: "Reconciliation",
+        label: "Card statements",
         picks: "",
         span: 1,
-        description: "Open reconciliations, days since the last one, and this year's spending.",
+        description: "Open card statements, days since one was last settled, and this year's spending.",
     },
     Kind {
         kind: "cashflow",
@@ -90,7 +90,7 @@ pub const KINDS: [Kind; 10] = [
         label: "Spending",
         picks: "",
         span: 2,
-        description: "Reconciled spending for a period you choose, with the figures and breakdowns you pick.",
+        description: "Spending on card statements for a period you choose, with the figures and breakdowns you pick.",
     },
 ];
 
