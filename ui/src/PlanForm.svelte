@@ -48,6 +48,21 @@
     account.holdingChoices.filter((h) => !sleeves.some((s) => s.holdingId === h.id)),
   );
 
+  // A first-year estimate as typed, so the figures can be checked before
+  // saving; the projection itself is worked out by the ledger.
+  const firstYear = $derived.by(() => {
+    const n = (t: string) => Number(t) || 0;
+    const salary = n(terms.salary);
+    const yours = n(contribution) * 12;
+    const matchable = terms.matchLimitPercent.trim() === "" || salary === 0
+      ? yours
+      : Math.min(yours, (salary * n(terms.matchLimitPercent)) / 100);
+    const match = (matchable * n(terms.matchPercent)) / 100;
+    const counted = terms.baseSalaryCap.trim() === "" ? salary : Math.min(salary, n(terms.baseSalaryCap));
+    const base = (counted * n(terms.basePercent)) / 100 + n(terms.baseYearly);
+    return { match, base, total: match + base };
+  });
+
   const blankIsNone = (text: string) => (text.trim() === "" ? null : text.trim());
 
   function pick(sleeve: (typeof sleeves)[number]) {
@@ -93,51 +108,64 @@
   {/if}
 
   <fieldset class="terms">
-    <legend class="muted">Pay and what the employer adds</legend>
+    <legend>Pay and what the employer adds <span class="muted">(optional)</span></legend>
     <p class="note">
-      Optional. The projection grows pay and your contribution by the raise each year, and adds the
-      bonus and the employer's share.
+      The projection grows your pay and contribution by the raise each year, and adds the bonus and
+      the employer's share.
     </p>
+
+    <h4>Your pay</h4>
     <div class="grid">
-      <label class="field">
-        <span>Salary a year</span>
+      <label class="stack">
+        <span>Salary a year, $</span>
         <input bind:value={terms.salary} inputmode="decimal" placeholder="before tax" />
       </label>
-      <label class="field">
+      <label class="stack">
         <span>Raise each year, %</span>
         <input bind:value={terms.raisePercent} inputmode="decimal" placeholder="e.g. 3" />
       </label>
-      <label class="field">
+      <label class="stack">
         <span>Bonus a year, % of salary</span>
         <input bind:value={terms.bonusPercent} inputmode="decimal" placeholder="e.g. 10" />
       </label>
     </div>
+
+    <h4>Employer match</h4>
+    <p class="note">For each dollar you put in, the employer adds a share, up to a part of your salary.</p>
     <div class="grid">
-      <label class="field">
-        <span>Employer matches, % of what you put in</span>
+      <label class="stack">
+        <span>Matches, % of what you put in</span>
         <input bind:value={terms.matchPercent} inputmode="decimal" placeholder="e.g. 100" />
       </label>
-      <label class="field">
-        <span>Matched up to, % of salary</span>
+      <label class="stack">
+        <span>On up to, % of salary</span>
         <input bind:value={terms.matchLimitPercent} inputmode="decimal" placeholder="e.g. 5" />
       </label>
     </div>
+
+    <h4>Employer contribution</h4>
+    <p class="note">Paid whether or not you put anything in.</p>
     <div class="grid">
-      <label class="field">
-        <span>Employer adds, % of salary</span>
-        <input bind:value={terms.basePercent} inputmode="decimal" placeholder="whatever you put in" />
+      <label class="stack">
+        <span>Adds, % of salary</span>
+        <input bind:value={terms.basePercent} inputmode="decimal" placeholder="e.g. 3" />
       </label>
-      <label class="field">
-        <span>Counting salary up to</span>
+      <label class="stack">
+        <span>Counting salary up to, $</span>
         <input bind:value={terms.baseSalaryCap} inputmode="decimal" placeholder="no limit" />
       </label>
-      <label class="field">
-        <span>Plus a fixed sum a year</span>
+      <label class="stack">
+        <span>Plus a fixed sum a year, $</span>
         <input bind:value={terms.baseYearly} inputmode="decimal" placeholder="none" />
       </label>
     </div>
-    {#if Number(account.employerYearly) > 0}
-      <p class="note">As saved: the employer adds {money(account.employerYearly)} a year.</p>
+
+    {#if firstYear.total > 0}
+      <p class="sum">
+        In the first year the employer adds about <strong>{money(firstYear.total.toFixed(2))}</strong>:
+        {money(firstYear.match.toFixed(2))} match and {money(firstYear.base.toFixed(2))} contribution,
+        before any bonus.
+      </p>
     {/if}
   </fieldset>
 
@@ -214,16 +242,50 @@
     gap: 0.4rem;
   }
   .terms legend {
-    font-size: 0.75rem;
+    font-size: 0.78rem;
+    font-weight: 600;
     padding: 0 0.3rem;
+  }
+  .terms legend .muted {
+    font-weight: 400;
   }
   .terms .note {
     margin: 0;
   }
+  .terms h4 {
+    margin: 0.5rem 0 0;
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+  /* Three even columns, each label above its box, so nothing overlaps. */
   .grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
-    gap: 0.4rem 0.7rem;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.4rem 0.8rem;
+  }
+  .stack {
+    display: grid;
+    gap: 0.2rem;
+    align-content: start;
+    min-width: 0;
+  }
+  .stack > span {
+    font-size: 0.72rem;
+    color: var(--dim);
+  }
+  .stack > input {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+  .sum {
+    margin: 0.4rem 0 0;
+    font-size: 0.78rem;
+  }
+  @media (max-width: 36rem) {
+    .grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
   .weights-head {
     display: flex;
