@@ -70,6 +70,11 @@ described here but have no tags of their own.
   checklist and the dashboard's "Card statements" widget, since what the page
   holds is card statements and their charges. Nothing in the ledger changes,
   and `hl` keeps its command names.
+- **A budget line that feeds a bucket is paid from the bucket's account.** The
+  form no longer asks for an account once a bucket is chosen; it says which
+  account that is. A line saved earlier with a different account keeps it and
+  says so, with a button to use the bucket's account instead. Lines with no
+  bucket choose their account as before.
 
 ## [0.6.1] - 2026-12-22
 
