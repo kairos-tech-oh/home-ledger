@@ -51,6 +51,10 @@ described here but have no tags of their own.
   "+ This account's holdings" adds a weight for each fund the account holds.
 
 ### Changed
+- **Buckets are grouped by the account they are kept in**, the way Accounts
+  and Budget group theirs, with each account's buckets added up on its
+  heading. Click a heading to fold its buckets away, or use Collapse all;
+  folded accounts stay folded on this computer.
 - **The daily spending calendar** on the Spending page names a day's total
   and number of charges right beside the square you point at, and a click
   lists that day's charges.
