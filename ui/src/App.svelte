@@ -66,7 +66,7 @@
       pages: [
         ["income", "Income"],
         ["budget", "Budget"],
-        ["reconcile", "Reconcile"],
+        ["reconcile", "Statements"],
         ["spending", "Spending"],
         ["calendar", "Calendar"],
       ],

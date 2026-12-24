@@ -7,7 +7,7 @@ const pages = [
   ["Wealth", "Buckets"],
   ["Cash flow", "Income"],
   ["Cash flow", "Budget"],
-  ["Cash flow", "Reconcile"],
+  ["Cash flow", "Statements"],
   ["Cash flow", "Spending"],
   ["Plans", "Goals"],
   ["Plans", "Planning"],

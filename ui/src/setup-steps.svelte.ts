@@ -62,7 +62,7 @@ export function stepsOf(view: LedgerView): Step[] {
     },
     {
       page: "reconcile",
-      where: "Reconcile",
+      where: "Statements",
       title: "Add your first transaction",
       hint: "Add a card statement, then put a charge on it.",
       finished: "Your first transaction is in",

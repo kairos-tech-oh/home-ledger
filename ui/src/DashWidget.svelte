@@ -158,10 +158,10 @@
   {:else if f.type === "reconciliation"}
     <div class="headline" class:neg={f.daysSince !== null && f.daysSince > 14}>
       {f.daysSince === null
-        ? "Nothing reconciled yet"
+        ? "No statement settled yet"
         : f.daysSince === 0
-          ? "Reconciled today"
-          : `Last reconciled ${f.daysSince} day${f.daysSince === 1 ? "" : "s"} ago`}
+          ? "A statement settled today"
+          : `Last statement settled ${f.daysSince} day${f.daysSince === 1 ? "" : "s"} ago`}
     </div>
     <div class="figures three">
       <div>
@@ -214,7 +214,7 @@
     <div class="caption">{f.count} holding{f.count === 1 ? "" : "s"}</div>
   {:else if f.type === "spending"}
     <div class="caption" class:neg={!f.valid}>{f.period}</div>
-    {#if f.valid && f.count === 0}<p class="faint">No reconciled charges in this period.</p>{/if}
+    {#if f.valid && f.count === 0}<p class="faint">No statement charges in this period.</p>{/if}
     {#if f.stats.length === 0 && f.breakdowns.length === 0}
       <p class="faint">
         {editing ? "Choose figures and breakdowns with Edit." : "Nothing chosen to show. Customize the dashboard to pick some."}
