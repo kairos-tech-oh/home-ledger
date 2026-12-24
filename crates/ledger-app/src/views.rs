@@ -167,9 +167,19 @@ pub struct PlannedDrawView {
 pub struct EarnerView {
     pub owner: String,
     pub monthly: String,
+    /// The share of the household's costs carried: chosen, or by income.
     pub percent: f64,
+    /// The share of the household's income earned.
+    pub income_percent: f64,
     pub paychecks_per_month: f64,
     pub streams: usize,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct IncomeShareView {
+    pub owner: String,
+    pub percent: String,
 }
 
 #[derive(Serialize)]
@@ -463,6 +473,10 @@ pub struct LedgerView {
     pub retirement: Vec<RetirementView>,
     pub reconciliations: Vec<ReconciliationView>,
     pub earners: Vec<EarnerView>,
+    /// The split chosen on the Income page, as stored, and whether it is the
+    /// one in use: it stops applying when it no longer names every earner.
+    pub income_split: Vec<IncomeShareView>,
+    pub income_split_in_use: bool,
     /// Nearest to done first, goals without a target last.
     pub goals: Vec<GoalView>,
     pub goal_totals: GoalTotalsView,
@@ -504,6 +518,15 @@ pub async fn ledger(state: &AppState) -> Answer<LedgerView> {
         retirement: retirement_of(&doc),
         reconciliations: reconciliations_of(&doc),
         earners: earners_of(&doc),
+        income_split: doc
+            .income_split()
+            .into_iter()
+            .map(|s| IncomeShareView {
+                owner: s.owner,
+                percent: amount(s.percent),
+            })
+            .collect(),
+        income_split_in_use: ledger_math::income_split_in_use(&doc),
         goals: goals_of(&doc),
         goal_totals: goal_totals_of(&doc),
         templates: templates_of(&doc),
@@ -1032,6 +1055,7 @@ fn earners_of(doc: &Ledger) -> Vec<EarnerView> {
             owner: earner.owner,
             monthly: amount(earner.monthly),
             percent: earner.percent.to_f64().unwrap_or(0.0),
+            income_percent: earner.income_percent.to_f64().unwrap_or(0.0),
             paychecks_per_month: earner.paychecks_per_month.to_f64().unwrap_or(0.0),
             streams: earner.count,
         })

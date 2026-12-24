@@ -146,8 +146,12 @@ pub struct Earner {
     pub monthly: Money,
     /// How many income streams this person has.
     pub count: usize,
-    /// Share of all monthly income, 0..100.
+    /// The share of the household's costs this earner carries, 0..100: the
+    /// split chosen on the Income page when there is one that names every
+    /// earner and adds up to 100, else `income_percent`.
     pub percent: Decimal,
+    /// Share of all monthly income, 0..100.
+    pub income_percent: Decimal,
     /// What turns a monthly share into a per-paycheck figure. Derived from
     /// the real cadence rather than assuming two paydays a month.
     pub paychecks_per_month: Decimal,
@@ -186,19 +190,27 @@ pub fn owner_shares(ledger: &Ledger) -> Vec<Earner> {
     }
 
     let total: Money = monthly.iter().copied().sum();
+    let chosen = chosen_split(ledger, &order);
     let mut out: Vec<Earner> = order
         .into_iter()
         .enumerate()
-        .map(|(i, owner)| Earner {
-            owner,
-            monthly: monthly[i],
-            count: counts[i],
-            percent: if total.is_zero() {
+        .map(|(i, owner)| {
+            let income_percent = if total.is_zero() {
                 Decimal::ZERO
             } else {
                 monthly[i].inner() / total.inner() * Decimal::from(100)
-            },
-            paychecks_per_month: Decimal::from(periods[i]) / Decimal::from(12),
+            };
+            Earner {
+                percent: chosen
+                    .as_ref()
+                    .and_then(|c| c.iter().find(|s| s.owner == owner))
+                    .map_or(income_percent, |s| s.percent.inner()),
+                owner,
+                monthly: monthly[i],
+                count: counts[i],
+                income_percent,
+                paychecks_per_month: Decimal::from(periods[i]) / Decimal::from(12),
+            }
         })
         .collect();
 
@@ -210,6 +222,32 @@ pub fn owner_shares(ledger: &Ledger) -> Vec<Earner> {
             .then_with(|| a.owner.cmp(&b.owner))
     });
     out
+}
+
+/// The chosen split, when it names every one of these earners and their
+/// shares add up to 100. A split made before someone's income was added, or
+/// after one was removed, no longer covers the household, so the shares go
+/// back to following income until it is chosen again.
+fn chosen_split(
+    ledger: &Ledger,
+    owners: &[String],
+) -> Option<Vec<ledger_domain::layout::IncomeShare>> {
+    let chosen = ledger.income_split();
+    if chosen.is_empty() || owners.iter().any(|o| !chosen.iter().any(|s| &s.owner == o)) {
+        return None;
+    }
+    let sum: Money = chosen
+        .iter()
+        .filter(|s| owners.contains(&s.owner))
+        .map(|s| s.percent)
+        .sum();
+    (sum == Money::from(100)).then_some(chosen)
+}
+
+/// Whether the split chosen on the Income page is the one in use.
+pub fn income_split_in_use(ledger: &Ledger) -> bool {
+    let owners: Vec<String> = owner_shares(ledger).into_iter().map(|e| e.owner).collect();
+    !owners.is_empty() && chosen_split(ledger, &owners).is_some()
 }
 
 /// One earner's part of an amount.
@@ -232,7 +270,12 @@ pub fn split(amount: Money, earners: &[Earner]) -> Vec<Share> {
     if earners.is_empty() {
         return Vec::new();
     }
-    let total: Money = earners.iter().map(|e| e.monthly).sum();
+    // By income, unless a split was chosen: then by the shares chosen.
+    let chosen = earners.iter().any(|e| e.percent != e.income_percent);
+    let weight = |e: &Earner| {
+        if chosen { e.percent } else { e.monthly.inner() }
+    };
+    let total = Money::new(earners.iter().map(weight).sum());
     if total.is_zero() || amount.is_zero() {
         return earners
             .iter()
@@ -256,8 +299,7 @@ pub fn split(amount: Money, earners: &[Earner]) -> Vec<Share> {
     for earner in earners {
         // Cents can be up to 100x the money ceiling: held to it, not overflowed.
         exact.push(
-            ledger_domain::money::product(Decimal::from(cents), earner.monthly.inner())
-                / total.inner(),
+            ledger_domain::money::product(Decimal::from(cents), weight(earner)) / total.inner(),
         );
     }
 
@@ -1576,5 +1618,69 @@ mod tests {
             retirement_standing(&ledger, "r1").from_budget,
             Money::from(500)
         );
+    }
+
+    fn with_split(streams: Vec<IncomeStream>, split: serde_json::Value) -> Ledger {
+        let mut ledger = Ledger {
+            income: streams,
+            ..Ledger::default()
+        };
+        ledger
+            .unknown
+            .insert(ledger_domain::layout::INCOME_SPLIT_KEY.into(), split);
+        ledger
+    }
+
+    #[test]
+    fn a_chosen_split_replaces_the_share_by_income() {
+        let ledger = with_split(
+            vec![
+                stream("Sam", 6_000, "biweekly"),
+                stream("Alex", 2_000, "monthly"),
+            ],
+            serde_json::json!([{ "owner": "Sam", "percent": 50 }, { "owner": "Alex", "percent": 50 }]),
+        );
+        let shares = owner_shares(&ledger);
+        assert!(income_split_in_use(&ledger));
+        assert_eq!(shares[0].owner, "Sam");
+        assert_eq!(shares[0].percent, dec!(50));
+        assert_eq!(shares[0].income_percent, dec!(75));
+        // A budget line is shared the chosen way, not 750 / 250.
+        let parts: Vec<Money> = split(Money::from(1_000), &shares)
+            .into_iter()
+            .map(|s| s.amount)
+            .collect();
+        assert_eq!(parts, [Money::from(500), Money::from(500)]);
+    }
+
+    #[test]
+    fn a_split_that_misses_an_earner_or_100_is_not_used() {
+        let streams = || {
+            vec![
+                stream("Sam", 6_000, "biweekly"),
+                stream("Alex", 2_000, "monthly"),
+            ]
+        };
+        for split in [
+            serde_json::json!([{ "owner": "Sam", "percent": 100 }]),
+            serde_json::json!([{ "owner": "Sam", "percent": 60 }, { "owner": "Alex", "percent": 30 }]),
+        ] {
+            let ledger = with_split(streams(), split);
+            assert!(!income_split_in_use(&ledger));
+            assert_eq!(owner_shares(&ledger)[0].percent, dec!(75));
+        }
+    }
+
+    #[test]
+    fn with_no_split_chosen_shares_follow_income_as_before() {
+        let shares = earners(vec![
+            stream("Sam", 2_000, "biweekly"),
+            stream("Alex", 1_000, "monthly"),
+        ]);
+        let parts: Vec<Money> = split(Money::from(100), &shares)
+            .into_iter()
+            .map(|s| s.amount)
+            .collect();
+        assert_eq!(parts, [Money::new(dec!(66.67)), Money::new(dec!(33.33))]);
     }
 }

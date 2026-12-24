@@ -49,6 +49,12 @@ described here but have no tags of their own.
   one of the account's holdings, and that share of each automatic top-up buys
   it at its price, recorded as a trade; the rest stays cash on the account.
   "+ This account's holdings" adds a weight for each fund the account holds.
+- **Choose how costs are split between earners.** The household's costs are
+  still split by income unless you choose otherwise: Change split on the
+  Income page sets each earner's share, which must add up to 100%. Budget
+  lines and each earner's payday into the buckets follow it. A split that no
+  longer names everyone who earns, after a new earner's income is added, is
+  set aside and costs follow income until it is chosen again.
 
 ### Changed
 - **Buckets are grouped by the account they are kept in**, the way Accounts

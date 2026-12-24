@@ -381,6 +381,8 @@
       income={view.income}
       accounts={view.accounts}
       earners={view.earners}
+      split={view.incomeSplit}
+      splitInUse={view.incomeSplitInUse}
       {overview}
       onchanged={load}
     />
