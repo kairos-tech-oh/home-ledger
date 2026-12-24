@@ -120,6 +120,567 @@ pub fn bucket_cash(ledger: &Ledger) -> Money {
     ledger.buckets.iter().map(|b| b.current_total).sum()
 }
 
+// ================================================ earners and paychecks
+
+use rust_decimal::prelude::*;
+
+/// How many times a year each cadence pays.
+pub fn periods_per_year(frequency: &str) -> u32 {
+    match frequency {
+        "weekly" => 52,
+        "semimonthly" => 24,
+        "monthly" => 12,
+        "quarterly" => 4,
+        "annual" => 1,
+        // Every two weeks, and the fallback: it is the most common cadence
+        // and the one the record defaults to.
+        _ => 26,
+    }
+}
+
+/// One person who brings money in, and what share of the total they bring.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Earner {
+    pub owner: String,
+    pub monthly: Money,
+    /// How many income streams this person has.
+    pub count: usize,
+    /// Share of all monthly income, 0..100.
+    pub percent: Decimal,
+    /// What turns a monthly share into a per-paycheck figure. Derived from
+    /// the real cadence rather than assuming two paydays a month.
+    pub paychecks_per_month: Decimal,
+}
+
+/// Who earns what.
+///
+/// Earners come from whatever owners the income streams carry, so a household
+/// with one earner or three needs no change. A stream with no owner is filed
+/// under "Unassigned" rather than dropped, because its money is still real.
+pub fn owner_shares(ledger: &Ledger) -> Vec<Earner> {
+    let mut order: Vec<String> = Vec::new();
+    let mut monthly: Vec<Money> = Vec::new();
+    let mut periods: Vec<u32> = Vec::new();
+    let mut counts: Vec<usize> = Vec::new();
+
+    for stream in &ledger.income {
+        let owner = if stream.owner.trim().is_empty() {
+            "Unassigned".to_string()
+        } else {
+            stream.owner.clone()
+        };
+        let at = match order.iter().position(|o| o == &owner) {
+            Some(index) => index,
+            None => {
+                order.push(owner);
+                monthly.push(Money::ZERO);
+                periods.push(0);
+                counts.push(0);
+                order.len() - 1
+            }
+        };
+        monthly[at] += stream.monthly_total;
+        periods[at] += periods_per_year(&stream.frequency);
+        counts[at] += 1;
+    }
+
+    let total: Money = monthly.iter().copied().sum();
+    let mut out: Vec<Earner> = order
+        .into_iter()
+        .enumerate()
+        .map(|(i, owner)| Earner {
+            owner,
+            monthly: monthly[i],
+            count: counts[i],
+            percent: if total.is_zero() {
+                Decimal::ZERO
+            } else {
+                monthly[i].inner() / total.inner() * Decimal::from(100)
+            },
+            paychecks_per_month: Decimal::from(periods[i]) / Decimal::from(12),
+        })
+        .collect();
+
+    // Largest earner first, and by name where two are equal so the order does
+    // not wander between runs.
+    out.sort_by(|a, b| {
+        b.monthly
+            .cmp(&a.monthly)
+            .then_with(|| a.owner.cmp(&b.owner))
+    });
+    out
+}
+
+/// One earner's part of an amount.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Share {
+    pub owner: String,
+    pub amount: Money,
+}
+
+/// Divide an amount between earners in proportion to what each brings in.
+///
+/// **The shares always add back up to the amount.** The prototype computed
+/// each share as `amount * percent / 100` and rounded them independently,
+/// which loses or invents a cent: three equal earners splitting £10 get
+/// £3.33 each and sixpence goes missing from the household's books.
+///
+/// So the remainder is handed out rather than rounded away — a cent each to
+/// whoever was cut by most, which is the largest-remainder method.
+pub fn split(amount: Money, earners: &[Earner]) -> Vec<Share> {
+    if earners.is_empty() {
+        return Vec::new();
+    }
+    let total: Money = earners.iter().map(|e| e.monthly).sum();
+    if total.is_zero() || amount.is_zero() {
+        return earners
+            .iter()
+            .map(|e| Share {
+                owner: e.owner.clone(),
+                amount: Money::ZERO,
+            })
+            .collect();
+    }
+
+    // Worked in whole cents on the absolute value, so the arithmetic is
+    // integer and the sign is put back at the end.
+    let negative = amount.is_negative();
+    let hundred = Decimal::from(100);
+    let cents = (amount.abs().inner() * hundred)
+        .round()
+        .to_i128()
+        .unwrap_or(0);
+
+    let mut exact: Vec<Decimal> = Vec::with_capacity(earners.len());
+    for earner in earners {
+        // Cents can be up to 100x the money ceiling: held to it, not overflowed.
+        exact.push(
+            ledger_domain::money::product(Decimal::from(cents), earner.monthly.inner())
+                / total.inner(),
+        );
+    }
+
+    let mut whole: Vec<i128> = exact
+        .iter()
+        .map(|e| e.floor().to_i128().unwrap_or(0))
+        .collect();
+    let mut left = cents - whole.iter().sum::<i128>();
+
+    // Biggest shortfall first, ties by position so the result is the same
+    // every time it is worked out.
+    let mut by_remainder: Vec<usize> = (0..earners.len()).collect();
+    by_remainder.sort_by(|&a, &b| {
+        let ra = exact[a] - exact[a].floor();
+        let rb = exact[b] - exact[b].floor();
+        rb.partial_cmp(&ra).unwrap_or(std::cmp::Ordering::Equal)
+    });
+
+    let mut at = 0;
+    while left > 0 && !by_remainder.is_empty() {
+        whole[by_remainder[at % by_remainder.len()]] += 1;
+        left -= 1;
+        at += 1;
+    }
+
+    earners
+        .iter()
+        .zip(whole)
+        .map(|(earner, c)| {
+            let value = Decimal::from(c) / hundred;
+            Share {
+                owner: earner.owner.clone(),
+                amount: Money::new(if negative { -value } else { value }),
+            }
+        })
+        .collect()
+}
+
+/// What one earner puts in per paycheck towards a monthly amount.
+pub fn per_paycheck(monthly_share: Money, earner: &Earner) -> Money {
+    if earner.paychecks_per_month.is_zero() {
+        return Money::ZERO;
+    }
+    Money::new(monthly_share.inner() / earner.paychecks_per_month)
+}
+
+// ==================================================== savings buckets
+
+/// What a bucket is worth, broken into where the money actually is.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct BucketWorth {
+    /// Money sitting in the bucket.
+    pub cash: Money,
+    /// Holdings assigned to this bucket, at what they are worth now.
+    pub invested: Money,
+    /// Roth contributions counted against this bucket.
+    ///
+    /// Only what was *put in* to a Roth comes out again without penalty, so a
+    /// Roth is allocated by its contribution basis rather than by the value of
+    /// what it holds.
+    pub contributions: Money,
+    pub total: Money,
+}
+
+pub fn bucket_worth(ledger: &Ledger, bucket_id: &str) -> BucketWorth {
+    let cash = ledger
+        .bucket(bucket_id)
+        .map(|b| b.current_total)
+        .unwrap_or(Money::ZERO);
+
+    let invested: Decimal = ledger
+        .investments
+        .iter()
+        .filter(|h| h.bucket_id == bucket_id)
+        .map(holding_value)
+        .sum();
+
+    let contributions: Money = ledger
+        .accounts
+        .iter()
+        .filter(|a| a.kind == "retirement-roth")
+        .flat_map(|a| &a.contribution_allocations)
+        .filter(|allocation| allocation.bucket_id == bucket_id)
+        .map(|allocation| allocation.amount)
+        .sum();
+
+    let invested = Money::new(invested);
+    BucketWorth {
+        cash,
+        invested,
+        contributions,
+        total: cash + invested + contributions,
+    }
+}
+
+/// Every budget line feeding a bucket, and what they come to each month.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct BucketFunding {
+    pub monthly: Money,
+    pub names: Vec<String>,
+}
+
+pub fn bucket_funding(ledger: &Ledger, bucket_id: &str) -> BucketFunding {
+    let mut funding = BucketFunding::default();
+    for item in &ledger.budget {
+        if item.bucket_id == bucket_id {
+            funding.monthly += item.monthly_amount;
+            funding.names.push(item.name.clone());
+        }
+    }
+    funding
+}
+
+// ================================================== planned draws
+
+/// How many times a year a planned draw comes round.
+pub fn intervals_per_year(interval: &str) -> u32 {
+    match interval {
+        "weekly" => 52,
+        "biweekly" => 26,
+        "quarterly" => 4,
+        "every6months" => 2,
+        "yearly" => 1,
+        _ => 12,
+    }
+}
+
+/// What a planned draw costs in a month.
+///
+/// Only a repeating one has a monthly figure: a one-off is a date, not a rate,
+/// and averaging it over the year would quietly inflate every month's budget.
+pub fn expense_monthly(expense: &ledger_domain::records::PlannedExpense) -> Money {
+    if !expense.recurring {
+        return Money::ZERO;
+    }
+    let per_year = Decimal::from(intervals_per_year(&expense.interval));
+    Money::new(expense.amount.inner() * per_year / Decimal::from(12))
+}
+
+/// What all the draws under one budget line come to in a month.
+pub fn planned_monthly(item: &ledger_domain::records::BudgetItem) -> Money {
+    item.expenses.iter().map(expense_monthly).sum()
+}
+
+// ===================================================== holdings
+
+/// What one holding is worth now.
+pub fn holding_worth(holding: &Holding) -> Money {
+    Money::new(holding_value(holding))
+}
+
+/// Gain or loss against what it cost, or `None` when the cost is unknown.
+///
+/// A basis of zero is what an unrecorded one looks like once it has been
+/// through the app, and treating that as a real cost turns the whole value
+/// into a gain — which is worse than saying nothing.
+pub fn holding_gain(holding: &Holding) -> Option<Money> {
+    let basis = holding.cost_basis?;
+    if basis.is_zero() {
+        return None;
+    }
+    let gain = Money::new(holding_value(holding)) - basis;
+    // Under a cent is rounding in a four-decimal price, not a loss. Without
+    // this a holding bought at exactly its current price reads as "−$0".
+    if gain.abs() < Money::new(rust_decimal::Decimal::new(1, 2)) {
+        return Some(Money::ZERO);
+    }
+    Some(gain)
+}
+
+/// What every holding is worth, and what they cost.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct HoldingsTotal {
+    pub value: Money,
+    pub basis: Money,
+    pub gain: Money,
+    pub count: usize,
+}
+
+pub fn holdings_total(holdings: &[Holding]) -> HoldingsTotal {
+    let value: Decimal = holdings.iter().map(holding_value).sum();
+    let basis: Money = holdings.iter().filter_map(|h| h.cost_basis).sum();
+    let value = Money::new(value);
+    HoldingsTotal {
+        value,
+        basis,
+        gain: value - basis,
+        count: holdings.len(),
+    }
+}
+
+// =================================================== retirement
+
+/// What a retirement account holds and puts away.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct RetirementStanding {
+    /// Cash typed on the account plus what its holdings are worth.
+    pub value: Money,
+    /// Typed on the account, separate from anything the budget sends.
+    pub monthly: Money,
+    /// What budget lines aimed at this account add each month.
+    pub from_budget: Money,
+    pub contributions: Money,
+}
+
+/// Named directly, through a bucket linked to the account, or named for the
+/// account inside a "Retirement" bucket. All three from the prototype.
+fn retirement_budget_lines<'a>(
+    ledger: &'a Ledger,
+    account: &'a Account,
+) -> impl Iterator<Item = &'a ledger_domain::records::BudgetItem> {
+    let account_name = account.name.to_lowercase();
+    ledger.budget.iter().filter(move |item| {
+        if item.account_id == account.id {
+            return true;
+        }
+        let Some(bucket) = ledger.bucket(&item.bucket_id) else {
+            return false;
+        };
+        bucket.linked_account_id == account.id
+            || (bucket.name.trim().eq_ignore_ascii_case("retirement")
+                && account_name.starts_with(&item.name.to_lowercase()))
+    })
+}
+
+pub fn retirement_standing(ledger: &Ledger, account_id: &str) -> RetirementStanding {
+    let Some(account) = ledger.account(account_id) else {
+        return RetirementStanding::default();
+    };
+
+    let held: Decimal = ledger
+        .investments
+        .iter()
+        .filter(|h| h.account_id == account_id)
+        .map(holding_value)
+        .sum();
+
+    let from_budget: Money = retirement_budget_lines(ledger, account)
+        .map(|b| b.monthly_amount)
+        .sum();
+
+    RetirementStanding {
+        value: Money::new(account.total.unwrap_or(Money::ZERO).inner() + held),
+        monthly: account
+            .retirement
+            .as_ref()
+            .and_then(|r| r.monthly_contribution)
+            .unwrap_or(Money::ZERO),
+        from_budget,
+        contributions: account.contributions_amount.unwrap_or(Money::ZERO),
+    }
+}
+
+/// What every retirement account together holds and receives each month.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct RetirementRollup {
+    pub total: Money,
+    pub monthly: Money,
+    pub count: usize,
+}
+
+pub fn retirement_rollup(ledger: &Ledger) -> RetirementRollup {
+    let mut out = RetirementRollup::default();
+    for account in ledger.accounts.iter().filter(|a| a.is_retirement()) {
+        let standing = retirement_standing(ledger, &account.id);
+        out.total += standing.value;
+        out.monthly += standing.monthly + standing.from_budget;
+        out.count += 1;
+    }
+    out
+}
+
+// ==================================================== projection
+
+/// Past this a projection is answering a question nobody asked, and a mistyped
+/// target year cannot run the compounding away with it.
+pub const MAX_PROJECTION_YEARS: i64 = 70;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ProjectionPoint {
+    /// Months from today, not years: the last point of an odd horizon lands
+    /// between two years and rounding it would move the figure.
+    pub month: u32,
+    pub value: Money,
+    pub contributed: Money,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ProjectionLine {
+    pub rate: Decimal,
+    pub points: Vec<ProjectionPoint>,
+    pub value: Money,
+    pub contributed: Money,
+    pub growth: Money,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Projection {
+    pub years: Decimal,
+    pub start: Money,
+    pub monthly: Money,
+    pub lines: Vec<ProjectionLine>,
+}
+
+/// Fractional, so a target three months out does not read as a whole year.
+pub fn years_until(target_year: i32, this_year: i32, months_elapsed: u32) -> Decimal {
+    let whole = Decimal::from(target_year) - Decimal::from(this_year);
+    let part = Decimal::from(months_elapsed) / Decimal::from(12);
+    (whole - part).clamp(Decimal::ZERO, Decimal::from(MAX_PROJECTION_YEARS))
+}
+
+fn months_in(years: Decimal) -> u32 {
+    let months = (years * Decimal::from(12))
+        .round()
+        .clamp(Decimal::ZERO, Decimal::from(MAX_PROJECTION_YEARS * 12));
+    u32::try_from(months).unwrap_or(0)
+}
+
+pub const PROJECTION_RATES: [u32; 4] = [4, 6, 8, 10];
+
+/// Compound one balance forward, adding the monthly contribution at the end of
+/// each month. A point per year, plus the horizon itself when it is not one.
+pub fn project_balance(
+    start: Money,
+    monthly: Money,
+    annual_rate: Decimal,
+    years: Decimal,
+) -> Vec<ProjectionPoint> {
+    let every = project_monthly(start, monthly, annual_rate, years);
+    let last = every.last().map(|p| p.month).unwrap_or(0);
+    every
+        .into_iter()
+        .filter(|p| p.month.is_multiple_of(12) || p.month == last)
+        .collect()
+}
+
+pub fn project_monthly(
+    start: Money,
+    monthly: Money,
+    annual_rate: Decimal,
+    years: Decimal,
+) -> Vec<ProjectionPoint> {
+    let months = months_in(years);
+    let step = Decimal::ONE + annual_rate / Decimal::from(1200);
+    let mut balance = start.inner();
+    let mut contributed = Decimal::ZERO;
+    let mut points = vec![ProjectionPoint {
+        month: 0,
+        value: start,
+        contributed: Money::ZERO,
+    }];
+
+    for month in 1..=months {
+        // Held at eight places rather than at cents: rounding a running balance
+        // to the penny every month compounds the rounding too.
+        balance = (balance * step + monthly.inner()).round_dp(8);
+        contributed += monthly.inner();
+        points.push(ProjectionPoint {
+            month,
+            value: Money::new(balance),
+            contributed: Money::new(contributed),
+        });
+    }
+    points
+}
+
+/// The retirement picture projected to a horizon, once per rate asked for.
+pub fn retirement_projection(ledger: &Ledger, years: Decimal, rates: &[Decimal]) -> Projection {
+    let rollup = retirement_rollup(ledger);
+    let lines = rates
+        .iter()
+        .map(|&rate| {
+            let points = project_balance(rollup.total, rollup.monthly, rate, years);
+            let last = points.last().copied().unwrap_or(ProjectionPoint {
+                month: 0,
+                value: rollup.total,
+                contributed: Money::ZERO,
+            });
+            ProjectionLine {
+                rate,
+                value: last.value,
+                contributed: last.contributed,
+                growth: last.value - rollup.total - last.contributed,
+                points,
+            }
+        })
+        .collect();
+
+    Projection {
+        years,
+        start: rollup.total,
+        monthly: rollup.monthly,
+        lines,
+    }
+}
+
+// =============================================== reconciliation
+
+/// Where a set of reconciliations stands.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ReconRollup {
+    pub open_balance: Money,
+    pub open_count: usize,
+    pub settled_count: usize,
+}
+
+pub fn recon_rollup(ledger: &Ledger) -> ReconRollup {
+    let mut out = ReconRollup::default();
+    for record in &ledger.reconciliations {
+        if record.status == "settled" {
+            out.settled_count += 1;
+        } else {
+            out.open_count += 1;
+            out.open_balance += record.balance;
+        }
+    }
+    out
+}
+
+/// What the lines on one reconciliation come to.
+pub fn recon_lines_total(record: &ledger_domain::records::Reconciliation) -> Money {
+    record.lines.iter().map(|l| l.amount).sum()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -889,565 +1450,4 @@ mod tests {
             Money::from(500)
         );
     }
-}
-
-// ================================================ earners and paychecks
-
-use rust_decimal::prelude::*;
-
-/// How many times a year each cadence pays.
-pub fn periods_per_year(frequency: &str) -> u32 {
-    match frequency {
-        "weekly" => 52,
-        "semimonthly" => 24,
-        "monthly" => 12,
-        "quarterly" => 4,
-        "annual" => 1,
-        // Every two weeks, and the fallback: it is the most common cadence
-        // and the one the record defaults to.
-        _ => 26,
-    }
-}
-
-/// One person who brings money in, and what share of the total they bring.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Earner {
-    pub owner: String,
-    pub monthly: Money,
-    /// How many income streams this person has.
-    pub count: usize,
-    /// Share of all monthly income, 0..100.
-    pub percent: Decimal,
-    /// What turns a monthly share into a per-paycheck figure. Derived from
-    /// the real cadence rather than assuming two paydays a month.
-    pub paychecks_per_month: Decimal,
-}
-
-/// Who earns what.
-///
-/// Earners come from whatever owners the income streams carry, so a household
-/// with one earner or three needs no change. A stream with no owner is filed
-/// under "Unassigned" rather than dropped, because its money is still real.
-pub fn owner_shares(ledger: &Ledger) -> Vec<Earner> {
-    let mut order: Vec<String> = Vec::new();
-    let mut monthly: Vec<Money> = Vec::new();
-    let mut periods: Vec<u32> = Vec::new();
-    let mut counts: Vec<usize> = Vec::new();
-
-    for stream in &ledger.income {
-        let owner = if stream.owner.trim().is_empty() {
-            "Unassigned".to_string()
-        } else {
-            stream.owner.clone()
-        };
-        let at = match order.iter().position(|o| o == &owner) {
-            Some(index) => index,
-            None => {
-                order.push(owner);
-                monthly.push(Money::ZERO);
-                periods.push(0);
-                counts.push(0);
-                order.len() - 1
-            }
-        };
-        monthly[at] += stream.monthly_total;
-        periods[at] += periods_per_year(&stream.frequency);
-        counts[at] += 1;
-    }
-
-    let total: Money = monthly.iter().copied().sum();
-    let mut out: Vec<Earner> = order
-        .into_iter()
-        .enumerate()
-        .map(|(i, owner)| Earner {
-            owner,
-            monthly: monthly[i],
-            count: counts[i],
-            percent: if total.is_zero() {
-                Decimal::ZERO
-            } else {
-                monthly[i].inner() / total.inner() * Decimal::from(100)
-            },
-            paychecks_per_month: Decimal::from(periods[i]) / Decimal::from(12),
-        })
-        .collect();
-
-    // Largest earner first, and by name where two are equal so the order does
-    // not wander between runs.
-    out.sort_by(|a, b| {
-        b.monthly
-            .cmp(&a.monthly)
-            .then_with(|| a.owner.cmp(&b.owner))
-    });
-    out
-}
-
-/// One earner's part of an amount.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Share {
-    pub owner: String,
-    pub amount: Money,
-}
-
-/// Divide an amount between earners in proportion to what each brings in.
-///
-/// **The shares always add back up to the amount.** The prototype computed
-/// each share as `amount * percent / 100` and rounded them independently,
-/// which loses or invents a cent: three equal earners splitting £10 get
-/// £3.33 each and sixpence goes missing from the household's books.
-///
-/// So the remainder is handed out rather than rounded away — a cent each to
-/// whoever was cut by most, which is the largest-remainder method.
-pub fn split(amount: Money, earners: &[Earner]) -> Vec<Share> {
-    if earners.is_empty() {
-        return Vec::new();
-    }
-    let total: Money = earners.iter().map(|e| e.monthly).sum();
-    if total.is_zero() || amount.is_zero() {
-        return earners
-            .iter()
-            .map(|e| Share {
-                owner: e.owner.clone(),
-                amount: Money::ZERO,
-            })
-            .collect();
-    }
-
-    // Worked in whole cents on the absolute value, so the arithmetic is
-    // integer and the sign is put back at the end.
-    let negative = amount.is_negative();
-    let hundred = Decimal::from(100);
-    let cents = (amount.abs().inner() * hundred)
-        .round()
-        .to_i128()
-        .unwrap_or(0);
-
-    let mut exact: Vec<Decimal> = Vec::with_capacity(earners.len());
-    for earner in earners {
-        // Cents can be up to 100x the money ceiling: held to it, not overflowed.
-        exact.push(
-            ledger_domain::money::product(Decimal::from(cents), earner.monthly.inner())
-                / total.inner(),
-        );
-    }
-
-    let mut whole: Vec<i128> = exact
-        .iter()
-        .map(|e| e.floor().to_i128().unwrap_or(0))
-        .collect();
-    let mut left = cents - whole.iter().sum::<i128>();
-
-    // Biggest shortfall first, ties by position so the result is the same
-    // every time it is worked out.
-    let mut by_remainder: Vec<usize> = (0..earners.len()).collect();
-    by_remainder.sort_by(|&a, &b| {
-        let ra = exact[a] - exact[a].floor();
-        let rb = exact[b] - exact[b].floor();
-        rb.partial_cmp(&ra).unwrap_or(std::cmp::Ordering::Equal)
-    });
-
-    let mut at = 0;
-    while left > 0 && !by_remainder.is_empty() {
-        whole[by_remainder[at % by_remainder.len()]] += 1;
-        left -= 1;
-        at += 1;
-    }
-
-    earners
-        .iter()
-        .zip(whole)
-        .map(|(earner, c)| {
-            let value = Decimal::from(c) / hundred;
-            Share {
-                owner: earner.owner.clone(),
-                amount: Money::new(if negative { -value } else { value }),
-            }
-        })
-        .collect()
-}
-
-/// What one earner puts in per paycheck towards a monthly amount.
-pub fn per_paycheck(monthly_share: Money, earner: &Earner) -> Money {
-    if earner.paychecks_per_month.is_zero() {
-        return Money::ZERO;
-    }
-    Money::new(monthly_share.inner() / earner.paychecks_per_month)
-}
-
-// ==================================================== savings buckets
-
-/// What a bucket is worth, broken into where the money actually is.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct BucketWorth {
-    /// Money sitting in the bucket.
-    pub cash: Money,
-    /// Holdings assigned to this bucket, at what they are worth now.
-    pub invested: Money,
-    /// Roth contributions counted against this bucket.
-    ///
-    /// Only what was *put in* to a Roth comes out again without penalty, so a
-    /// Roth is allocated by its contribution basis rather than by the value of
-    /// what it holds.
-    pub contributions: Money,
-    pub total: Money,
-}
-
-pub fn bucket_worth(ledger: &Ledger, bucket_id: &str) -> BucketWorth {
-    let cash = ledger
-        .bucket(bucket_id)
-        .map(|b| b.current_total)
-        .unwrap_or(Money::ZERO);
-
-    let invested: Decimal = ledger
-        .investments
-        .iter()
-        .filter(|h| h.bucket_id == bucket_id)
-        .map(holding_value)
-        .sum();
-
-    let contributions: Money = ledger
-        .accounts
-        .iter()
-        .filter(|a| a.kind == "retirement-roth")
-        .flat_map(|a| &a.contribution_allocations)
-        .filter(|allocation| allocation.bucket_id == bucket_id)
-        .map(|allocation| allocation.amount)
-        .sum();
-
-    let invested = Money::new(invested);
-    BucketWorth {
-        cash,
-        invested,
-        contributions,
-        total: cash + invested + contributions,
-    }
-}
-
-/// Every budget line feeding a bucket, and what they come to each month.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct BucketFunding {
-    pub monthly: Money,
-    pub names: Vec<String>,
-}
-
-pub fn bucket_funding(ledger: &Ledger, bucket_id: &str) -> BucketFunding {
-    let mut funding = BucketFunding::default();
-    for item in &ledger.budget {
-        if item.bucket_id == bucket_id {
-            funding.monthly += item.monthly_amount;
-            funding.names.push(item.name.clone());
-        }
-    }
-    funding
-}
-
-// ================================================== planned draws
-
-/// How many times a year a planned draw comes round.
-pub fn intervals_per_year(interval: &str) -> u32 {
-    match interval {
-        "weekly" => 52,
-        "biweekly" => 26,
-        "quarterly" => 4,
-        "every6months" => 2,
-        "yearly" => 1,
-        _ => 12,
-    }
-}
-
-/// What a planned draw costs in a month.
-///
-/// Only a repeating one has a monthly figure: a one-off is a date, not a rate,
-/// and averaging it over the year would quietly inflate every month's budget.
-pub fn expense_monthly(expense: &ledger_domain::records::PlannedExpense) -> Money {
-    if !expense.recurring {
-        return Money::ZERO;
-    }
-    let per_year = Decimal::from(intervals_per_year(&expense.interval));
-    Money::new(expense.amount.inner() * per_year / Decimal::from(12))
-}
-
-/// What all the draws under one budget line come to in a month.
-pub fn planned_monthly(item: &ledger_domain::records::BudgetItem) -> Money {
-    item.expenses.iter().map(expense_monthly).sum()
-}
-
-// ===================================================== holdings
-
-/// What one holding is worth now.
-pub fn holding_worth(holding: &Holding) -> Money {
-    Money::new(holding_value(holding))
-}
-
-/// Gain or loss against what it cost, or `None` when the cost is unknown.
-///
-/// A basis of zero is what an unrecorded one looks like once it has been
-/// through the app, and treating that as a real cost turns the whole value
-/// into a gain — which is worse than saying nothing.
-pub fn holding_gain(holding: &Holding) -> Option<Money> {
-    let basis = holding.cost_basis?;
-    if basis.is_zero() {
-        return None;
-    }
-    let gain = Money::new(holding_value(holding)) - basis;
-    // Under a cent is rounding in a four-decimal price, not a loss. Without
-    // this a holding bought at exactly its current price reads as "−$0".
-    if gain.abs() < Money::new(rust_decimal::Decimal::new(1, 2)) {
-        return Some(Money::ZERO);
-    }
-    Some(gain)
-}
-
-/// What every holding is worth, and what they cost.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct HoldingsTotal {
-    pub value: Money,
-    pub basis: Money,
-    pub gain: Money,
-    pub count: usize,
-}
-
-pub fn holdings_total(holdings: &[Holding]) -> HoldingsTotal {
-    let value: Decimal = holdings.iter().map(holding_value).sum();
-    let basis: Money = holdings.iter().filter_map(|h| h.cost_basis).sum();
-    let value = Money::new(value);
-    HoldingsTotal {
-        value,
-        basis,
-        gain: value - basis,
-        count: holdings.len(),
-    }
-}
-
-// =================================================== retirement
-
-/// What a retirement account holds and puts away.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct RetirementStanding {
-    /// Cash typed on the account plus what its holdings are worth.
-    pub value: Money,
-    /// Typed on the account, separate from anything the budget sends.
-    pub monthly: Money,
-    /// What budget lines aimed at this account add each month.
-    pub from_budget: Money,
-    pub contributions: Money,
-}
-
-/// Named directly, through a bucket linked to the account, or named for the
-/// account inside a "Retirement" bucket. All three from the prototype.
-fn retirement_budget_lines<'a>(
-    ledger: &'a Ledger,
-    account: &'a Account,
-) -> impl Iterator<Item = &'a ledger_domain::records::BudgetItem> {
-    let account_name = account.name.to_lowercase();
-    ledger.budget.iter().filter(move |item| {
-        if item.account_id == account.id {
-            return true;
-        }
-        let Some(bucket) = ledger.bucket(&item.bucket_id) else {
-            return false;
-        };
-        bucket.linked_account_id == account.id
-            || (bucket.name.trim().eq_ignore_ascii_case("retirement")
-                && account_name.starts_with(&item.name.to_lowercase()))
-    })
-}
-
-pub fn retirement_standing(ledger: &Ledger, account_id: &str) -> RetirementStanding {
-    let Some(account) = ledger.account(account_id) else {
-        return RetirementStanding::default();
-    };
-
-    let held: Decimal = ledger
-        .investments
-        .iter()
-        .filter(|h| h.account_id == account_id)
-        .map(holding_value)
-        .sum();
-
-    let from_budget: Money = retirement_budget_lines(ledger, account)
-        .map(|b| b.monthly_amount)
-        .sum();
-
-    RetirementStanding {
-        value: Money::new(account.total.unwrap_or(Money::ZERO).inner() + held),
-        monthly: account
-            .retirement
-            .as_ref()
-            .and_then(|r| r.monthly_contribution)
-            .unwrap_or(Money::ZERO),
-        from_budget,
-        contributions: account.contributions_amount.unwrap_or(Money::ZERO),
-    }
-}
-
-/// What every retirement account together holds and receives each month.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct RetirementRollup {
-    pub total: Money,
-    pub monthly: Money,
-    pub count: usize,
-}
-
-pub fn retirement_rollup(ledger: &Ledger) -> RetirementRollup {
-    let mut out = RetirementRollup::default();
-    for account in ledger.accounts.iter().filter(|a| a.is_retirement()) {
-        let standing = retirement_standing(ledger, &account.id);
-        out.total += standing.value;
-        out.monthly += standing.monthly + standing.from_budget;
-        out.count += 1;
-    }
-    out
-}
-
-// ==================================================== projection
-
-/// Past this a projection is answering a question nobody asked, and a mistyped
-/// target year cannot run the compounding away with it.
-pub const MAX_PROJECTION_YEARS: i64 = 70;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct ProjectionPoint {
-    /// Months from today, not years: the last point of an odd horizon lands
-    /// between two years and rounding it would move the figure.
-    pub month: u32,
-    pub value: Money,
-    pub contributed: Money,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ProjectionLine {
-    pub rate: Decimal,
-    pub points: Vec<ProjectionPoint>,
-    pub value: Money,
-    pub contributed: Money,
-    pub growth: Money,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Projection {
-    pub years: Decimal,
-    pub start: Money,
-    pub monthly: Money,
-    pub lines: Vec<ProjectionLine>,
-}
-
-/// Fractional, so a target three months out does not read as a whole year.
-pub fn years_until(target_year: i32, this_year: i32, months_elapsed: u32) -> Decimal {
-    let whole = Decimal::from(target_year) - Decimal::from(this_year);
-    let part = Decimal::from(months_elapsed) / Decimal::from(12);
-    (whole - part).clamp(Decimal::ZERO, Decimal::from(MAX_PROJECTION_YEARS))
-}
-
-fn months_in(years: Decimal) -> u32 {
-    let months = (years * Decimal::from(12))
-        .round()
-        .clamp(Decimal::ZERO, Decimal::from(MAX_PROJECTION_YEARS * 12));
-    u32::try_from(months).unwrap_or(0)
-}
-
-pub const PROJECTION_RATES: [u32; 4] = [4, 6, 8, 10];
-
-/// Compound one balance forward, adding the monthly contribution at the end of
-/// each month. A point per year, plus the horizon itself when it is not one.
-pub fn project_balance(
-    start: Money,
-    monthly: Money,
-    annual_rate: Decimal,
-    years: Decimal,
-) -> Vec<ProjectionPoint> {
-    let every = project_monthly(start, monthly, annual_rate, years);
-    let last = every.last().map(|p| p.month).unwrap_or(0);
-    every
-        .into_iter()
-        .filter(|p| p.month.is_multiple_of(12) || p.month == last)
-        .collect()
-}
-
-pub fn project_monthly(
-    start: Money,
-    monthly: Money,
-    annual_rate: Decimal,
-    years: Decimal,
-) -> Vec<ProjectionPoint> {
-    let months = months_in(years);
-    let step = Decimal::ONE + annual_rate / Decimal::from(1200);
-    let mut balance = start.inner();
-    let mut contributed = Decimal::ZERO;
-    let mut points = vec![ProjectionPoint {
-        month: 0,
-        value: start,
-        contributed: Money::ZERO,
-    }];
-
-    for month in 1..=months {
-        // Held at eight places rather than at cents: rounding a running balance
-        // to the penny every month compounds the rounding too.
-        balance = (balance * step + monthly.inner()).round_dp(8);
-        contributed += monthly.inner();
-        points.push(ProjectionPoint {
-            month,
-            value: Money::new(balance),
-            contributed: Money::new(contributed),
-        });
-    }
-    points
-}
-
-/// The retirement picture projected to a horizon, once per rate asked for.
-pub fn retirement_projection(ledger: &Ledger, years: Decimal, rates: &[Decimal]) -> Projection {
-    let rollup = retirement_rollup(ledger);
-    let lines = rates
-        .iter()
-        .map(|&rate| {
-            let points = project_balance(rollup.total, rollup.monthly, rate, years);
-            let last = points.last().copied().unwrap_or(ProjectionPoint {
-                month: 0,
-                value: rollup.total,
-                contributed: Money::ZERO,
-            });
-            ProjectionLine {
-                rate,
-                value: last.value,
-                contributed: last.contributed,
-                growth: last.value - rollup.total - last.contributed,
-                points,
-            }
-        })
-        .collect();
-
-    Projection {
-        years,
-        start: rollup.total,
-        monthly: rollup.monthly,
-        lines,
-    }
-}
-
-// =============================================== reconciliation
-
-/// Where a set of reconciliations stands.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct ReconRollup {
-    pub open_balance: Money,
-    pub open_count: usize,
-    pub settled_count: usize,
-}
-
-pub fn recon_rollup(ledger: &Ledger) -> ReconRollup {
-    let mut out = ReconRollup::default();
-    for record in &ledger.reconciliations {
-        if record.status == "settled" {
-            out.settled_count += 1;
-        } else {
-            out.open_count += 1;
-            out.open_balance += record.balance;
-        }
-    }
-    out
-}
-
-/// What the lines on one reconciliation come to.
-pub fn recon_lines_total(record: &ledger_domain::records::Reconciliation) -> Money {
-    record.lines.iter().map(|l| l.amount).sum()
 }
