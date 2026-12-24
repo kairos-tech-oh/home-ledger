@@ -75,6 +75,10 @@ described here but have no tags of their own.
   account that is. A line saved earlier with a different account keeps it and
   says so, with a button to use the bucket's account instead. Lines with no
   bucket choose their account as before.
+- **Income is typed per paycheck.** The Income form asks for each paycheck
+  and works out the monthly total, saying how: every two weeks is 26
+  paychecks a year, so 1,500 a paycheck is 3,250 a month, not 3,000. "A
+  month" still takes a monthly total instead.
 
 ## [0.6.1] - 2026-12-22
 

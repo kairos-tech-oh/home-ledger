@@ -5,6 +5,7 @@
     frequencies,
     frequencyLabel,
     ledger,
+    paychecksPerYear,
     money,
     type AccountView,
     type EarnerView,
@@ -101,6 +102,26 @@
   let owner = $state("");
   let monthly = $state("");
   let frequency = $state("biweekly");
+  // Most people know their paycheck rather than a monthly average, and every
+  // two weeks is 26 paychecks a year, not 24; so the amount is typed per
+  // paycheck by default and the monthly total worked out from it.
+  let perPaycheck = $state("");
+  let entry = $state<"paycheck" | "month">("paycheck");
+
+  // What the stream had when opened, so saving it unchanged keeps its monthly
+  // total to the cent rather than rebuilding it from a rounded paycheck.
+  let was = { monthly: "", paycheck: "", frequency: "" };
+
+  const workedOut = $derived.by(() => {
+    const typed = Number((entry === "paycheck" ? perPaycheck : monthly).trim());
+    if (!Number.isFinite(typed)) return null;
+    if (entry === "paycheck" && frequency === was.frequency && perPaycheck.trim() === was.paycheck)
+      return { monthly: was.monthly, paycheck: was.paycheck };
+    const perYear = paychecksPerYear(frequency);
+    return entry === "paycheck"
+      ? { monthly: ((typed * perYear) / 12).toFixed(2), paycheck: typed.toFixed(2) }
+      : { monthly: typed.toFixed(2), paycheck: ((typed * 12) / perYear).toFixed(2) };
+  });
   let accountId = $state("");
   let notes = $state("");
   let payDate = $state("");
@@ -112,6 +133,13 @@
     owner = stream?.owner ?? "";
     monthly = stream?.monthlyTotal ?? "";
     frequency = stream?.frequency ?? "biweekly";
+    perPaycheck = stream?.perPaycheck ?? "";
+    entry = "paycheck";
+    was = {
+      monthly: stream?.monthlyTotal ?? "",
+      paycheck: stream?.perPaycheck ?? "",
+      frequency: stream?.frequency ?? "",
+    };
     accountId = stream?.accountId ?? "";
     notes = stream?.notes ?? "";
     payDate = stream?.payDate ?? "";
@@ -143,7 +171,7 @@
         record: {
           name: name.trim(),
           owner: owner.trim(),
-          monthlyTotal: monthly.trim() || "0",
+          monthlyTotal: workedOut?.monthly ?? "0",
           frequency,
           accountId,
           notes: notes.trim(),
@@ -265,10 +293,6 @@
       <input bind:value={owner} placeholder="leave blank for unassigned" />
     </label>
     <label class="field">
-      <span>Monthly total</span>
-      <input bind:value={monthly} inputmode="decimal" required />
-    </label>
-    <label class="field">
       <span>Paid</span>
       <select bind:value={frequency}>
         {#each frequencies as option (option.value)}
@@ -276,6 +300,33 @@
         {/each}
       </select>
     </label>
+    <div class="entry toggle">
+      <button type="button" class:on={entry === "paycheck"} onclick={() => {
+        if (workedOut) perPaycheck = workedOut.paycheck;
+        entry = "paycheck";
+      }}>Per paycheck</button>
+      <button type="button" class:on={entry === "month"} onclick={() => {
+        if (workedOut) monthly = workedOut.monthly;
+        entry = "month";
+      }}>A month</button>
+    </div>
+    {#if entry === "paycheck"}
+      <label class="field">
+        <span>Each paycheck</span>
+        <input bind:value={perPaycheck} inputmode="decimal" required />
+      </label>
+    {:else}
+      <label class="field">
+        <span>Monthly total</span>
+        <input bind:value={monthly} inputmode="decimal" required />
+      </label>
+    {/if}
+    {#if workedOut && Number(workedOut.monthly) > 0}
+      <p class="note">
+        {paychecksPerYear(frequency)} paycheck{paychecksPerYear(frequency) === 1 ? "" : "s"} a year:
+        {money(workedOut.paycheck)} each is {money(workedOut.monthly)} a month on average.
+      </p>
+    {/if}
     <label class="field">
       <span>Into</span>
       <select bind:value={accountId}>
@@ -386,6 +437,9 @@
 {/if}
 
 <style>
+  .entry {
+    justify-self: start;
+  }
   .split {
     display: flex;
     flex-wrap: wrap;
