@@ -27,12 +27,14 @@ describe("retirement", () => {
     await planOf("Alex 401(k)");
     // 750 a month of 150,000 is 6%: matched to 5% (625), plus 3% of pay
     // counted up to 100,000 (250).
-    await fill("Salary a year", "150000");
+    await fill("Salary a year, $", "150000");
     await fill("Raise each year, %", "3");
-    await fill("Employer matches, % of what you put in", "100");
-    await fill("Matched up to, % of salary", "5");
-    await fill("Employer adds, % of salary", "3");
-    await fill("Counting salary up to", "100000");
+    await fill("Matches, % of what you put in", "100");
+    await fill("On up to, % of salary", "5");
+    await fill("Adds, % of salary", "3");
+    await fill("Counting salary up to, $", "100000");
+    // 7,500 match and 3,000 contribution a year, worked out before saving.
+    await expectText("$10,500.00");
     await press("Save");
     await expectNoError();
 

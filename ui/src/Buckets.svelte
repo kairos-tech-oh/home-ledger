@@ -186,18 +186,48 @@
   // Why a bucket cannot be deleted yet, or "" when it can. Its account holds
   // exactly what its buckets hold, so one with money in it would take that
   // money out of the account unrecorded; the ledger refuses both cases too.
+  // Money still in it is moved to another bucket as part of the delete.
   function cannotDelete(bucket: BucketView): string {
-    if (bucket.cash !== "0.00") return `Holds ${money(bucket.cash)}; spend or move it first`;
+    if (Number(bucket.cash) < 0) return `Holds ${money(bucket.cash)}; set its balance first`;
+    if (Number(bucket.cash) > 0 && buckets.length < 2)
+      return `Holds ${money(bucket.cash)}; add another bucket to move it to first`;
     if (bucket.committed !== "0.00") return "Has charges on an open statement";
     return "";
   }
+
+  // Where the money of a bucket being deleted can go: the other buckets in
+  // the same account first, since moving there leaves every account as it is.
+  let deleteTo = $state("");
+  const heirs = $derived.by(() => {
+    const gone = confirmDelete;
+    if (!gone) return [];
+    return ordered
+      .filter((b) => b.id !== gone.id)
+      .sort((a, b) => Number(b.accountId === gone.accountId) - Number(a.accountId === gone.accountId));
+  });
+  const heir = $derived(heirs.find((b) => b.id === deleteTo));
 
   function remove(bucket: BucketView) {
     moving = null;
     editing = null;
     adding = false;
     confirmDelete = bucket;
+    deleteTo = "";
     error = "";
+  }
+
+  /** Unlocks it if need be, moves what it holds, then deletes it: each step
+   * its own entry in the history, so each can be undone. */
+  function deleteBucket(bucket: BucketView) {
+    run(async () => {
+      if (Number(bucket.cash) > 0) {
+        if (!deleteTo) throw new Error("Choose the bucket its money moves to.");
+        if (bucket.locked)
+          await ledger.apply({ op: "set", kind: "bucket", id: bucket.id, record: { locked: false } });
+        await ledger.apply({ op: "bucket-move", fromId: bucket.id, toId: deleteTo, amount: bucket.cash });
+      }
+      await ledger.apply({ op: "delete", kind: "bucket", id: bucket.id });
+    });
   }
 
   function edit(bucket: BucketView | null) {
@@ -531,18 +561,42 @@
   <Modal onclose={close}>
   {#if error}<p class="error">{error}</p>{/if}
   <div class="warn-box">
+    {#if Number(confirmDelete.cash) > 0}
+      <p>
+        Delete <strong>{confirmDelete.name}</strong>? It holds {money(confirmDelete.cash)}, which
+        moves to another bucket first.
+      </p>
+      <label class="field">
+        <span>Move {money(confirmDelete.cash)} to</span>
+        <select bind:value={deleteTo}>
+          <option value="" disabled>Choose a bucket</option>
+          {#each heirs as b (b.id)}
+            <option value={b.id}>{b.name}{b.accountName ? ` (${b.accountName})` : ""}</option>
+          {/each}
+        </select>
+      </label>
+      {#if heir && heir.accountId !== confirmDelete.accountId}
+        <p class="note">
+          {heir.name} is kept in {heir.accountName || "no account"}, so the money moves from
+          {confirmDelete.accountName || "no account"} to it as well.
+        </p>
+      {/if}
+      {#if confirmDelete.locked}
+        <p class="note">It is locked; deleting unlocks it to move the money out.</p>
+      {/if}
+    {:else}
+      <p>Delete <strong>{confirmDelete.name}</strong>? It holds nothing, so no account changes.</p>
+    {/if}
     <p>
-      Delete <strong>{confirmDelete.name}</strong>? It holds nothing, so no account changes. Goals
-      and budget lines that fill it are left without a bucket, and settled statements that drew
-      on it can no longer be undone.
+      Goals and budget lines that fill it are left without a bucket, and settled statements that
+      drew on it can no longer be undone.
     </p>
     <div class="actions">
       <button
-        disabled={busy}
-        onclick={() =>
-          run(() => ledger.apply({ op: "delete", kind: "bucket", id: confirmDelete!.id }))}
+        disabled={busy || (Number(confirmDelete.cash) > 0 && !deleteTo)}
+        onclick={() => deleteBucket(confirmDelete!)}
       >
-        Delete
+        {Number(confirmDelete.cash) > 0 ? "Move and delete" : "Delete"}
       </button>
       <button class="bare" onclick={close}>Keep it</button>
     </div>

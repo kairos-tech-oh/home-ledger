@@ -57,6 +57,12 @@ described here but have no tags of their own.
   set aside and costs follow income until it is chosen again.
 
 ### Changed
+- **A bucket that still holds money can be deleted.** The delete asks which
+  bucket the money moves to, unlocking it first if need be, so no account
+  changes by itself. Each step is in the history and can be undone.
+- **The retirement plan form is easier to read.** Pay, the employer match and
+  the employer's own contribution each have a heading, every label sits above
+  its box, and the employer's first-year share is shown as you type.
 - **Buckets are grouped by the account they are kept in**, the way Accounts
   and Budget group theirs, with each account's buckets added up on its
   heading. Click a heading to fold its buckets away, or use Collapse all;
