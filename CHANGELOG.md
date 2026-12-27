@@ -10,6 +10,8 @@ described here but have no tags of their own.
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-27
+
 ### Added
 - **A getting started checklist** on the Dashboard of a new ledger: income,
   accounts, a budget, buckets, and optionally a first transaction. Each is
