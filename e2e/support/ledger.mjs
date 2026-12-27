@@ -14,12 +14,12 @@ const exe = process.platform === "win32" ? ".exe" : "";
 export const hl = join(root, "target", "debug", `hl${exe}`);
 export const app = join(root, "target", "debug", `home-ledger${exe}`);
 
-export function freshLedger() {
+export function freshLedger(fixture = "ledger.json") {
   const dir = mkdtempSync(join(tmpdir(), "home-ledger-e2e-"));
   const env = { ...process.env, HOME_LEDGER_DIR: dir, NO_COLOR: "1" };
   const run = (...args) => execFileSync(hl, args, { env, stdio: ["ignore", "pipe", "inherit"] });
   run("init", "--name", "E2E", "--local", join(dir, "store", "ledger.json"));
-  run("import", join(here, "..", "fixtures", "ledger.json"), "--replace");
+  run("import", join(here, "..", "fixtures", fixture), "--replace");
   // The window's own settings: opaque, and the invented household's names.
   const configPath = join(dir, "config", "config.json");
   const config = JSON.parse(readFileSync(configPath, "utf8"));

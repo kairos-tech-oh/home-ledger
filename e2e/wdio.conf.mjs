@@ -43,8 +43,9 @@ export const config = {
     build("npm", ["run", "tauri", "build", "--", "--debug", "--no-bundle"]);
   },
 
-  beforeSession() {
-    process.env.HOME_LEDGER_DIR = freshLedger();
+  beforeSession(_config, _capabilities, specs) {
+    const starting = specs.some((s) => s.includes("checklist"));
+    process.env.HOME_LEDGER_DIR = freshLedger(starting ? "just-started.json" : undefined);
     closing = false;
     const exe = process.platform === "win32" ? "tauri-driver.exe" : "tauri-driver";
     driver = spawn(process.env.TAURI_DRIVER ?? join(homedir(), ".cargo", "bin", exe), [], {

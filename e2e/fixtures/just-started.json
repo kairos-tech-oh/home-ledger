@@ -1,0 +1,12 @@
+{
+ "v": 3,
+ "income": [
+  {
+   "id": "53b741747f9d312e7755f089d7c9ea90",
+   "name": "Alex salary",
+   "owner": "Alex",
+   "monthlyTotal": 6500,
+   "frequency": "biweekly"
+  }
+ ]
+}

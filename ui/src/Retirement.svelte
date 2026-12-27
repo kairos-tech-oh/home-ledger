@@ -5,8 +5,11 @@
   import Projection from "./Projection.svelte";
   import { kindLabel, ledger, money, type RetirementView } from "./ledger";
 
-  let { retirement, onchanged }: { retirement: RetirementView[]; onchanged: () => void } =
-    $props();
+  let {
+    retirement,
+    revision = 0,
+    onchanged,
+  }: { retirement: RetirementView[]; revision?: number; onchanged: () => void } = $props();
 
   let editing = $state<RetirementView | null>(null);
   let busy = $state(false);
@@ -49,10 +52,13 @@
   const totals = $derived.by(() => {
     const sum = (pick: (r: RetirementView) => string) =>
       retirement.reduce((t, r) => t + Number(pick(r)), 0);
+    const yours = sum((r) => r.monthly) + sum((r) => r.fromBudget);
     return {
       value: sum((r) => r.value).toFixed(2),
-      monthly: (sum((r) => r.monthly) + sum((r) => r.fromBudget)).toFixed(2),
+      monthly: (yours + sum((r) => r.employer)).toFixed(2),
+      employer: sum((r) => r.employer).toFixed(2),
       contributions: sum((r) => r.contributions).toFixed(2),
+      annual: (yours * 12 + sum((r) => r.employerYearly)).toFixed(2),
     };
   });
 
@@ -68,7 +74,11 @@
   <article class="tile">
     <div class="tile-label">Going in</div>
     <div class="tile-figure">{money(totals.monthly)}</div>
-    <div class="tile-note">a month, typed and from the budget</div>
+    <div class="tile-note">
+      a month{Number(totals.employer) > 0
+        ? `, ${money(totals.employer)} of it from employers`
+        : ", typed and from the budget"}
+    </div>
   </article>
   <article class="tile">
     <div class="tile-label">Contributions</div>
@@ -79,8 +89,8 @@
   </article>
   <article class="tile">
     <div class="tile-label">Annual</div>
-    <div class="tile-figure">{money((Number(totals.monthly) * 12).toFixed(2))}</div>
-    <div class="tile-note">twelve times what goes in</div>
+    <div class="tile-figure">{money(totals.annual)}</div>
+    <div class="tile-note">a year at today's pay, bonuses included</div>
   </article>
 </section>
 
@@ -125,6 +135,11 @@
           {#if Number(account.fromBudget) > 0} · {money(account.fromBudget)} from budget{/if}
           · {account.holdings} holding{account.holdings === 1 ? "" : "s"}
         </div>
+        {#if Number(account.employer) > 0}
+          <div class="card-note">
+            + {money(account.employer)} a month from the employer · {money(account.employerYearly)} a year
+          </div>
+        {/if}
         {#if Number(account.contributions) > 0}
           <div class="card-note">{money(account.contributions)} contributed</div>
         {/if}
@@ -163,6 +178,7 @@
           <div class="row-meta">
             {money(account.monthly)} typed
             {#if Number(account.fromBudget) > 0} · {money(account.fromBudget)} from budget{/if}
+            {#if Number(account.employer) > 0} · {money(account.employer)} from the employer{/if}
             · {account.holdings} holding{account.holdings === 1 ? "" : "s"}
             {#if Number(account.contributions) > 0}
               · {money(account.contributions)} contributed
@@ -182,11 +198,12 @@
   </ul>
 {/if}
 
-<Projection />
+<Projection {revision} />
 
 <p class="note">
   Balances and holdings are edited on the Accounts and Holdings tabs; Plan sets
-  the monthly contribution, automatic top-ups and the target weights.
+  the monthly contribution, pay and what the employer adds, automatic top-ups,
+  and the target weights each top-up buys.
 </p>
 
 <style>

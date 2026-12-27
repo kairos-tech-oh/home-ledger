@@ -10,6 +10,84 @@ described here but have no tags of their own.
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-27
+
+### Added
+- **A getting started checklist** on the Dashboard of a new ledger: income,
+  accounts, a budget, buckets, and optionally a first transaction. Each is
+  ticked off as the ledger gains it, and a pop-up then offers to open the page
+  for the next one. Turn it off, or back on, under Settings → General.
+- **A cash-flow calendar** under Cash flow → Calendar. Paydays and the bills
+  planned on budget lines are laid out day by day for the next 30, 60 or 90
+  days, with each checking and savings account's balance as they land, its
+  lowest point, and a warning on the first day it would end below an amount
+  you choose. Each day shows what comes in, what goes out and the
+  difference; click it for everything on it and each balance that evening.
+  Give each income stream a payday on the Income page to put it on the
+  calendar; anything that cannot be placed is listed with what it is missing.
+- **Goals with a date.** Give a goal a "wanted by" date as well as a target,
+  and its card says what the bucket needs each month to get there, against
+  what the budget puts in, and whether that is on track or how far short it
+  will fall. Draws planned out of the bucket before the date are counted, the
+  same way Planning counts them. `hl goals` shows the date and the pace too.
+- **Undo from History.** Open a change on the History page and choose "Undo
+  this change…" to take it back: a record made is deleted again, an edit's
+  fields are put back, a deleted record returns under its own id, and money
+  put into, taken out of or moved between buckets goes back. An undo is a
+  change like any other, synced and listed, and can itself be undone. A
+  change whose record has been edited again since is not undone, so the
+  later edit is never lost. Once undone, a change is closed: undoing the
+  undo puts it back, and from then on that newest step is the one to undo.
+  Works for changes made from this version on.
+- **Pay, raises, bonuses and the employer's share in retirement plans.** Plan
+  on a retirement account now takes a salary, the raise expected each year, a
+  yearly bonus, an employer match (a share of what you put in, up to a share
+  of pay) and an employer base share of pay that is added whatever you put
+  in, counting pay up to a cap, or a fixed sum a year. The projection grows
+  pay and your contribution with each raise, adds the bonus once a year, and
+  splits what was paid in between you and the employer. Automatic top-ups add
+  the employer's share too.
+- **Top-ups buy your funds.** A target weight on a retirement account can name
+  one of the account's holdings, and that share of each automatic top-up buys
+  it at its price, recorded as a trade; the rest stays cash on the account.
+  "+ This account's holdings" adds a weight for each fund the account holds.
+- **Choose how costs are split between earners.** The household's costs are
+  still split by income unless you choose otherwise: Change split on the
+  Income page sets each earner's share, which must add up to 100%. Budget
+  lines and each earner's payday into the buckets follow it. A split that no
+  longer names everyone who earns, after a new earner's income is added, is
+  set aside and costs follow income until it is chosen again.
+
+### Changed
+- **A bucket that still holds money can be deleted.** The delete asks which
+  bucket the money moves to, unlocking it first if need be, so no account
+  changes by itself. Each step is in the history and can be undone.
+- **The retirement plan form is easier to read.** Pay, the employer match and
+  the employer's own contribution each have a heading, every label sits above
+  its box, and the employer's first-year share is shown as you type.
+- **Buckets are grouped by the account they are kept in**, the way Accounts
+  and Budget group theirs, with each account's buckets added up on its
+  heading. Click a heading to fold its buckets away, or use Collapse all;
+  folded accounts stay folded on this computer.
+- **The daily spending calendar** on the Spending page names a day's total
+  and number of charges right beside the square you point at, and a click
+  lists that day's charges.
+- **The retirement projection follows a saved plan at once.** It used to keep
+  the figures it opened with until the page was left and opened again.
+- **Reconcile is now called Statements**, in the menu, the getting started
+  checklist and the dashboard's "Card statements" widget, since what the page
+  holds is card statements and their charges. Nothing in the ledger changes,
+  and `hl` keeps its command names.
+- **A budget line that feeds a bucket is paid from the bucket's account.** The
+  form no longer asks for an account once a bucket is chosen; it says which
+  account that is. A line saved earlier with a different account keeps it and
+  says so, with a button to use the bucket's account instead. Lines with no
+  bucket choose their account as before.
+- **Income is typed per paycheck.** The Income form asks for each paycheck
+  and works out the monthly total, saying how: every two weeks is 26
+  paychecks a year, so 1,500 a paycheck is 3,250 a month, not 3,000. "A
+  month" still takes a monthly total instead.
+
 ## [0.6.1] - 2026-12-22
 
 ### Added

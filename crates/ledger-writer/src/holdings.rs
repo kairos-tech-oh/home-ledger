@@ -2,7 +2,7 @@
 //! through `Op::Set` and `Op::Delete` like every other record.
 
 use crate::{Side, WriteError, Writer, now_iso};
-use ledger_domain::records::{AuditChange, AuditEntry, Trade, caps};
+use ledger_domain::records::{AuditChange, AuditEntry, Holding, Trade, caps};
 use ledger_domain::text::{LINE_NOTES_MAX, plain, valid_id};
 use ledger_domain::{Ledger, Money};
 use rust_decimal::Decimal;
@@ -11,8 +11,57 @@ use rust_decimal::Decimal;
 const SELL_SLACK: Decimal = Decimal::from_parts(1, 0, 0, false, 4);
 
 /// A share count as a person reads it: no trailing zeros, up to four places.
-fn shares(value: Money) -> String {
+pub(crate) fn shares(value: Money) -> String {
     value.inner().normalize().to_string()
+}
+
+/// What a buy leaves held and the new average cost. Average-cost
+/// accounting: a buy re-averages.
+fn bought(held: Money, was_avg: Money, quantity: Money, price: Money) -> (Money, Money) {
+    let after = Money::price(held.inner() + quantity.inner());
+    let basis = ledger_domain::money::product(was_avg.inner(), held.inner())
+        + ledger_domain::money::product(quantity.inner(), price.inner());
+    let avg = if after > Money::ZERO {
+        Money::price(basis / after.inner())
+    } else {
+        Money::ZERO
+    };
+    (after, avg)
+}
+
+/// Sets what a trade leaves on the holding and keeps the trade in its
+/// history, the oldest dropped past the cap.
+fn settle(
+    row: &mut Holding,
+    kind: &str,
+    quantity: Money,
+    price: Money,
+    after: Money,
+    avg: Money,
+    notes: &str,
+) {
+    row.quantity = after;
+    row.avg_cost = avg;
+    row.cost_basis = Some(Money::new(ledger_domain::money::product(
+        avg.inner(),
+        after.inner(),
+    )));
+    row.trades.push(Trade {
+        id: ledger_domain::text::new_id(),
+        kind: kind.into(),
+        quantity,
+        price,
+        at: now_iso(),
+        notes: plain(notes, LINE_NOTES_MAX),
+    });
+    let excess = row.trades.len().saturating_sub(caps::TRADES);
+    row.trades.drain(..excess);
+}
+
+/// Buys `quantity` at `price` into the holding, as a trade it keeps.
+pub(crate) fn buy(row: &mut Holding, quantity: Money, price: Money, notes: &str) {
+    let (after, avg) = bought(row.quantity, row.avg_cost, quantity, price);
+    settle(row, "buy", quantity, price, after, avg, notes);
 }
 
 impl Writer {
@@ -42,17 +91,7 @@ impl Writer {
         let was_avg = row.avg_cost;
         // Average-cost accounting: a buy re-averages, a sell only rebases.
         let (after, avg) = match side {
-            Side::Buy => {
-                let after = Money::price(held.inner() + quantity.inner());
-                let basis = ledger_domain::money::product(was_avg.inner(), held.inner())
-                    + ledger_domain::money::product(quantity.inner(), price.inner());
-                let avg = if after > Money::ZERO {
-                    Money::price(basis / after.inner())
-                } else {
-                    Money::ZERO
-                };
-                (after, avg)
-            }
+            Side::Buy => bought(held, was_avg, quantity, price),
             Side::Sell => {
                 if quantity.inner() > held.inner() + SELL_SLACK {
                     return Err(WriteError::Refused(format!(
@@ -66,26 +105,11 @@ impl Writer {
             }
         };
 
-        row.quantity = after;
-        row.avg_cost = avg;
-        row.cost_basis = Some(Money::new(ledger_domain::money::product(
-            avg.inner(),
-            after.inner(),
-        )));
-        row.trades.push(Trade {
-            id: ledger_domain::text::new_id(),
-            kind: match side {
-                Side::Buy => "buy",
-                Side::Sell => "sell",
-            }
-            .into(),
-            quantity,
-            price,
-            at: now_iso(),
-            notes: plain(notes, LINE_NOTES_MAX),
-        });
-        let excess = row.trades.len().saturating_sub(caps::TRADES);
-        row.trades.drain(..excess);
+        let kind = match side {
+            Side::Buy => "buy",
+            Side::Sell => "sell",
+        };
+        settle(row, kind, quantity, price, after, avg, notes);
 
         // The prototype logged the new average as "from"; this logs the old one.
         let changes = vec![

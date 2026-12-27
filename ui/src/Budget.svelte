@@ -123,6 +123,20 @@
     return palette[(at < 0 ? order.length : at) % palette.length];
   }
 
+  // A line that feeds a bucket is paid from the account that bucket is kept
+  // in, so the form takes the account from the bucket instead of asking. A
+  // line saved before that may name a different account: it is kept, and
+  // shown, until changed here.
+  const chosenBucket = $derived(buckets.find((b) => b.id === bucketId) ?? null);
+  const fromBucket = $derived(chosenBucket?.accountId ?? "");
+  const ownDiffers = $derived(!!chosenBucket && !!accountId && accountId !== fromBucket);
+
+  /** The account a line is paid from: its own, else its bucket's. */
+  function paidFrom(item: BudgetView): string {
+    if (item.accountName) return item.accountName;
+    return buckets.find((b) => b.id === item.bucketId)?.accountName ?? "";
+  }
+
   function edit(item: BudgetView | null) {
     editing = item;
     adding = item === null;
@@ -167,7 +181,8 @@
           monthlyAmount: byPercent ? undefined : monthly.trim() || "0",
           percent: byPercent ? percent.trim() || "0" : null,
           incomeIds: byPercent && !allIncome ? incomeIds : [],
-          accountId,
+          // With a bucket, only an account other than the bucket's is worth keeping.
+          accountId: chosenBucket && !ownDiffers ? "" : accountId,
           bucketId,
           notes: notes.trim(),
         },
@@ -308,19 +323,34 @@
       </label>
     {/if}
     <label class="field">
-      <span>Paid from</span>
-      <select bind:value={accountId}>
-        <option value="">No account</option>
-        {#each accounts as a (a.id)}<option value={a.id}>{a.name}</option>{/each}
-      </select>
-    </label>
-    <label class="field">
       <span>Feeds bucket</span>
       <select bind:value={bucketId}>
         <option value="">No bucket</option>
         {#each buckets as b (b.id)}<option value={b.id}>{b.name}</option>{/each}
       </select>
     </label>
+    {#if chosenBucket && !ownDiffers}
+      <p class="note paid-from">
+        Paid from {chosenBucket.accountName || "no account"}, where {chosenBucket.name} is kept.
+      </p>
+    {:else}
+      <label class="field">
+        <span>Paid from</span>
+        <select bind:value={accountId}>
+          <option value="">No account</option>
+          {#each accounts as a (a.id)}<option value={a.id}>{a.name}</option>{/each}
+        </select>
+      </label>
+      {#if ownDiffers}
+        <p class="note warn-text">
+          {chosenBucket?.name} is kept in {chosenBucket?.accountName || "no account"}, but this line
+          names another account.
+          <button type="button" class="bare" onclick={() => (accountId = "")}>
+            Use {chosenBucket?.accountName || "the bucket's"}
+          </button>
+        </p>
+      {/if}
+    {/if}
     <label class="field"><span>Notes</span><input bind:value={notes} placeholder="optional" /></label>
     {#if editing && editing.draws > 0}
       <p class="note">
@@ -401,7 +431,7 @@
       {#each group.items as item (item.id)}
         <article class="card">
           <div class="card-top">
-            {#if item.accountName}<span class="muted">{item.accountName}</span>{/if}
+            {#if paidFrom(item)}<span class="muted">{paidFrom(item)}</span>{/if}
             {#if item.bucketName}<span class="card-where">{item.bucketName}</span>{/if}
           </div>
           <div class="card-name">{item.name}</div>
@@ -436,7 +466,7 @@
           <div class="row-name">{item.name}</div>
           <div class="row-meta">
             {#if item.percent != null}{item.percent}% of {money(item.percentOf)} · {/if}
-            {#if item.accountName}from {item.accountName} · {/if}
+            {#if paidFrom(item)}from {paidFrom(item)} · {/if}
             {#if item.draws > 0}
               {item.draws} planned draw{item.draws === 1 ? "" : "s"}
               {money(item.drawsMonthly)} ·

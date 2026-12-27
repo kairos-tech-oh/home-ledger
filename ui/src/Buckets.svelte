@@ -14,6 +14,7 @@
   } from "./ledger";
   import Modal from "./Modal.svelte";
   import { largestFirst } from "./order";
+  import { SvelteSet } from "svelte/reactivity";
 
   let {
     buckets,
@@ -113,6 +114,64 @@
   }
   const ordered = $derived(largestFirst(buckets));
 
+  // One section per account the money is kept in, the largest first; buckets
+  // that name no account come last, so they stand out until one is chosen.
+  const grouped = $derived.by(() => {
+    const byAccount = new Map<string, BucketView[]>();
+    for (const bucket of ordered) {
+      const key = bucket.accountId;
+      byAccount.set(key, [...(byAccount.get(key) ?? []), bucket]);
+    }
+    return [...byAccount.entries()]
+      .map(([key, items]) => ({
+        key,
+        name: items[0].accountName || "No account",
+        items,
+        total: items.reduce((t, b) => t + Number(b.total), 0).toFixed(2),
+      }))
+      .sort(
+        (a, b) =>
+          Number(!a.key) - Number(!b.key) ||
+          Number(b.total) - Number(a.total) ||
+          a.name.localeCompare(b.name),
+      );
+  });
+
+  // Accounts folded down to their heading and total. Kept on this machine, by
+  // account id, so a long list stays tidy from one visit to the next.
+  const FOLDED_KEY = "home-ledger.buckets-folded";
+  const collapsed = new SvelteSet<string>(readFolded());
+
+  function readFolded(): string[] {
+    try {
+      const saved = JSON.parse(localStorage.getItem(FOLDED_KEY) ?? "[]");
+      return Array.isArray(saved) ? saved.filter((n) => typeof n === "string") : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function keepFolded() {
+    try {
+      localStorage.setItem(FOLDED_KEY, JSON.stringify([...collapsed]));
+    } catch {
+      // Storage refused: folding still works for this visit.
+    }
+  }
+
+  function fold(key: string) {
+    if (!collapsed.delete(key)) collapsed.add(key);
+    keepFolded();
+  }
+
+  const allFolded = $derived(grouped.length > 0 && grouped.every((g) => collapsed.has(g.key)));
+
+  function foldAll() {
+    if (allFolded) for (const g of grouped) collapsed.delete(g.key);
+    else for (const g of grouped) collapsed.add(g.key);
+    keepFolded();
+  }
+
   const totals = $derived.by(() => {
     const sum = (pick: (b: BucketView) => string) =>
       buckets.reduce((t, b) => t + Number(pick(b)), 0).toFixed(2);
@@ -127,18 +186,48 @@
   // Why a bucket cannot be deleted yet, or "" when it can. Its account holds
   // exactly what its buckets hold, so one with money in it would take that
   // money out of the account unrecorded; the ledger refuses both cases too.
+  // Money still in it is moved to another bucket as part of the delete.
   function cannotDelete(bucket: BucketView): string {
-    if (bucket.cash !== "0.00") return `Holds ${money(bucket.cash)}; spend or move it first`;
+    if (Number(bucket.cash) < 0) return `Holds ${money(bucket.cash)}; set its balance first`;
+    if (Number(bucket.cash) > 0 && buckets.length < 2)
+      return `Holds ${money(bucket.cash)}; add another bucket to move it to first`;
     if (bucket.committed !== "0.00") return "Has charges on an open statement";
     return "";
   }
+
+  // Where the money of a bucket being deleted can go: the other buckets in
+  // the same account first, since moving there leaves every account as it is.
+  let deleteTo = $state("");
+  const heirs = $derived.by(() => {
+    const gone = confirmDelete;
+    if (!gone) return [];
+    return ordered
+      .filter((b) => b.id !== gone.id)
+      .sort((a, b) => Number(b.accountId === gone.accountId) - Number(a.accountId === gone.accountId));
+  });
+  const heir = $derived(heirs.find((b) => b.id === deleteTo));
 
   function remove(bucket: BucketView) {
     moving = null;
     editing = null;
     adding = false;
     confirmDelete = bucket;
+    deleteTo = "";
     error = "";
+  }
+
+  /** Unlocks it if need be, moves what it holds, then deletes it: each step
+   * its own entry in the history, so each can be undone. */
+  function deleteBucket(bucket: BucketView) {
+    run(async () => {
+      if (Number(bucket.cash) > 0) {
+        if (!deleteTo) throw new Error("Choose the bucket its money moves to.");
+        if (bucket.locked)
+          await ledger.apply({ op: "set", kind: "bucket", id: bucket.id, record: { locked: false } });
+        await ledger.apply({ op: "bucket-move", fromId: bucket.id, toId: deleteTo, amount: bucket.cash });
+      }
+      await ledger.apply({ op: "delete", kind: "bucket", id: bucket.id });
+    });
   }
 
   function edit(bucket: BucketView | null) {
@@ -314,6 +403,11 @@
       <button class:on={view === "cards"} onclick={() => (view = keepLayout("buckets", "cards"))}>Cards</button>
       <button class:on={view === "table"} onclick={() => (view = keepLayout("buckets", "table"))}>Table</button>
     </div>
+    {#if grouped.length > 1}
+      <button onclick={foldAll} title={allFolded ? "Show every account's buckets" : "Show only each account's total"}>
+        {allFolded ? "Expand all" : "Collapse all"}
+      </button>
+    {/if}
     <button onclick={() => edit(null)} disabled={busy}>+ Bucket</button>
   </div>
 </div>
@@ -467,18 +561,42 @@
   <Modal onclose={close}>
   {#if error}<p class="error">{error}</p>{/if}
   <div class="warn-box">
+    {#if Number(confirmDelete.cash) > 0}
+      <p>
+        Delete <strong>{confirmDelete.name}</strong>? It holds {money(confirmDelete.cash)}, which
+        moves to another bucket first.
+      </p>
+      <label class="field">
+        <span>Move {money(confirmDelete.cash)} to</span>
+        <select bind:value={deleteTo}>
+          <option value="" disabled>Choose a bucket</option>
+          {#each heirs as b (b.id)}
+            <option value={b.id}>{b.name}{b.accountName ? ` (${b.accountName})` : ""}</option>
+          {/each}
+        </select>
+      </label>
+      {#if heir && heir.accountId !== confirmDelete.accountId}
+        <p class="note">
+          {heir.name} is kept in {heir.accountName || "no account"}, so the money moves from
+          {confirmDelete.accountName || "no account"} to it as well.
+        </p>
+      {/if}
+      {#if confirmDelete.locked}
+        <p class="note">It is locked; deleting unlocks it to move the money out.</p>
+      {/if}
+    {:else}
+      <p>Delete <strong>{confirmDelete.name}</strong>? It holds nothing, so no account changes.</p>
+    {/if}
     <p>
-      Delete <strong>{confirmDelete.name}</strong>? It holds nothing, so no account changes. Goals
-      and budget lines that fill it are left without a bucket, and settled statements that drew
-      on it can no longer be undone.
+      Goals and budget lines that fill it are left without a bucket, and settled statements that
+      drew on it can no longer be undone.
     </p>
     <div class="actions">
       <button
-        disabled={busy}
-        onclick={() =>
-          run(() => ledger.apply({ op: "delete", kind: "bucket", id: confirmDelete!.id }))}
+        disabled={busy || (Number(confirmDelete.cash) > 0 && !deleteTo)}
+        onclick={() => deleteBucket(confirmDelete!)}
       >
-        Delete
+        {Number(confirmDelete.cash) > 0 ? "Move and delete" : "Delete"}
       </button>
       <button class="bare" onclick={close}>Keep it</button>
     </div>
@@ -503,140 +621,152 @@
   />
 {/if}
 
-{#if view === "cards"}
-  <div class="cards">
-    {#each ordered as bucket (bucket.id)}
-      <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-      <article class="card openable" onclick={(e) => reveal(e, bucket)}>
-        <div class="card-top">
-          {#if bucket.locked}<span class="pill muted">locked</span>{/if}
-          {#if bucket.target}<span class="card-where">of {money(bucket.target)}</span>{/if}
-        </div>
-        <button class="reveal card-name" onclick={() => (showingId = bucket.id)} title="Show {bucket.name} in detail">
-          {bucket.name}
-        </button>
-        <div class="card-note" class:warn-text={!bucket.accountId}>
-          {bucket.accountName || "no account"}
-        </div>
-        <div class="card-figure" class:pos={!bucket.total.startsWith("-")} class:neg={bucket.total.startsWith("-")}>{money(bucket.total)}</div>
-        {#if bucket.progress !== null && bucket.target}
-          <span class="bar" title="{bucket.progress.toFixed(0)}% of {money(bucket.target)}">
-            <span class="fill" style:width="{Math.min(bucket.progress, 100)}%"></span>
-          </span>
-        {/if}
-        {#if bucket.committed !== "0.00"}
-          <div class="card-note" class:warn-text={bucket.committedShort !== null}>
-            {money(bucket.committed)} on open statements{#if bucket.committedShort !== null}
-              · {money(bucket.committedShort)} short{/if}
+{#each grouped as group (group.key)}
+  <button
+    class="group-head fold"
+    onclick={() => fold(group.key)}
+    aria-expanded={!collapsed.has(group.key)}
+    title={collapsed.has(group.key) ? "Show these buckets" : "Hide these buckets"}
+  >
+    <span class="chevron">{collapsed.has(group.key) ? "▸" : "▾"}</span>
+    <span class="pill" class:green={!!group.key} class:amber={!group.key}>{group.name}</span>
+    <span class="group-count">
+      {group.items.length} bucket{group.items.length === 1 ? "" : "s"}
+    </span>
+    <span class="group-total" class:neg={group.total.startsWith("-")}>{money(group.total)}</span>
+  </button>
+
+  {#if collapsed.has(group.key)}
+    <!-- hidden: the heading and its total only -->
+  {:else if view === "cards"}
+    <div class="cards">
+      {#each group.items as bucket (bucket.id)}
+        <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+        <article class="card openable" onclick={(e) => reveal(e, bucket)}>
+          <div class="card-top">
+            {#if bucket.locked}<span class="pill muted">locked</span>{/if}
+            {#if bucket.target}<span class="card-where">of {money(bucket.target)}</span>{/if}
           </div>
-        {/if}
-        <div class="card-note">
-          cash {money(bucket.cash)}
-          {#if bucket.invested !== "0.00"} · invested {money(bucket.invested)}{/if}
-          {#if bucket.fundedBy.length > 0} · {money(bucket.fundedMonthly)}/mo{/if}
-        </div>
-        <div class="card-actions">
-          <button class="bare" onclick={() => start(bucket, "add")} disabled={busy} title="Add">
-            +
-          </button>
-          <button
-            class="bare"
-            onclick={() => start(bucket, "spend")}
-            disabled={busy}
-            title="Spend">−</button
-          >
-          <button
-            class="bare"
-            onclick={() => start(bucket, "move")}
-            disabled={busy || bucket.locked || buckets.length < 2}
-            title={bucket.locked ? "This bucket is locked" : "Move"}>→</button
-          >
-          <button
-            class="bare"
-            onclick={() => start(bucket, "set")}
-            disabled={busy}
-            title="Set balance">=</button
-          >
-          <button class="bare" onclick={() => edit(bucket)} disabled={busy}>Edit</button>
-          <button
-            class="bare danger"
-            onclick={() => remove(bucket)}
-            disabled={busy || cannotDelete(bucket) !== ""}
-            title={cannotDelete(bucket) || "Delete"}>×</button
-          >
-        </div>
-      </article>
-    {:else}
-      <p class="empty">No savings buckets yet.</p>
-    {/each}
-  </div>
-{:else}
-<ul class="rows">
-  {#each ordered as bucket (bucket.id)}
-    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-    <li class="row openable" onclick={(e) => reveal(e, bucket)}>
-      <div class="row-main">
-        <div class="head">
-          <button class="reveal row-name" onclick={() => (showingId = bucket.id)} title="Show {bucket.name} in detail">
+          <button class="reveal card-name" onclick={() => (showingId = bucket.id)} title="Show {bucket.name} in detail">
             {bucket.name}
           </button>
-          {#if bucket.locked}<span class="pill muted">locked</span>{/if}
+          <div class="card-figure" class:pos={!bucket.total.startsWith("-")} class:neg={bucket.total.startsWith("-")}>{money(bucket.total)}</div>
           {#if bucket.progress !== null && bucket.target}
             <span class="bar" title="{bucket.progress.toFixed(0)}% of {money(bucket.target)}">
               <span class="fill" style:width="{Math.min(bucket.progress, 100)}%"></span>
             </span>
           {/if}
-        </div>
-        <div class="row-meta">
-          <span class:warn-text={!bucket.accountId}>{bucket.accountName || "no account"}</span> ·
-          cash {money(bucket.cash)}
-          {#if bucket.invested !== "0.00"} · invested {money(bucket.invested)}{/if}
-          {#if bucket.contributions !== "0.00"} · contributions {money(bucket.contributions)}{/if}
-          {#if bucket.target} · of {money(bucket.target)}{/if}
-          {#if bucket.fundedBy.length > 0}
-            · {money(bucket.fundedMonthly)}/mo from {bucket.fundedBy.length} line{bucket
-              .fundedBy.length === 1
-              ? ""
-              : "s"}
+          {#if bucket.committed !== "0.00"}
+            <div class="card-note" class:warn-text={bucket.committedShort !== null}>
+              {money(bucket.committed)} on open statements{#if bucket.committedShort !== null}
+                · {money(bucket.committedShort)} short{/if}
+            </div>
           {/if}
-        </div>
-      </div>
-
-      <span class="row-amount" class:pos={!bucket.total.startsWith("-")} class:neg={bucket.total.startsWith("-")}>{money(bucket.total)}</span>
-
-      <div class="row-actions">
-        <button class="bare" onclick={() => start(bucket, "add")} disabled={busy} title="Add">
-          +
-        </button>
-        <button class="bare" onclick={() => start(bucket, "spend")} disabled={busy} title="Spend">
-          −
-        </button>
-        <button
-          class="bare"
-          onclick={() => start(bucket, "move")}
-          disabled={busy || bucket.locked || buckets.length < 2}
-          title={bucket.locked ? "This bucket is locked" : "Move"}>→</button
-        >
-        <button
-          class="bare"
-          onclick={() => start(bucket, "set")}
-          disabled={busy}
-          title="Set balance">=</button
-        >
-        <button class="bare" onclick={() => edit(bucket)} disabled={busy}>Edit</button>
-        <button
-          class="bare danger"
-          onclick={() => remove(bucket)}
-          disabled={busy || cannotDelete(bucket) !== ""}
-          title={cannotDelete(bucket) || "Delete"}>×</button
-        >
-      </div>
-    </li>
+          <div class="card-note">
+            cash {money(bucket.cash)}
+            {#if bucket.invested !== "0.00"} · invested {money(bucket.invested)}{/if}
+            {#if bucket.fundedBy.length > 0} · {money(bucket.fundedMonthly)}/mo{/if}
+          </div>
+          <div class="card-actions">
+            <button class="bare" onclick={() => start(bucket, "add")} disabled={busy} title="Add">
+              +
+            </button>
+            <button
+              class="bare"
+              onclick={() => start(bucket, "spend")}
+              disabled={busy}
+              title="Spend">−</button
+            >
+            <button
+              class="bare"
+              onclick={() => start(bucket, "move")}
+              disabled={busy || bucket.locked || buckets.length < 2}
+              title={bucket.locked ? "This bucket is locked" : "Move"}>→</button
+            >
+            <button
+              class="bare"
+              onclick={() => start(bucket, "set")}
+              disabled={busy}
+              title="Set balance">=</button
+            >
+            <button class="bare" onclick={() => edit(bucket)} disabled={busy}>Edit</button>
+            <button
+              class="bare danger"
+              onclick={() => remove(bucket)}
+              disabled={busy || cannotDelete(bucket) !== ""}
+              title={cannotDelete(bucket) || "Delete"}>×</button
+            >
+          </div>
+        </article>
+      {/each}
+    </div>
   {:else}
-    <p class="empty">No savings buckets yet.</p>
-  {/each}
-</ul>
-{/if}
+    <ul class="rows">
+      {#each group.items as bucket (bucket.id)}
+        <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+        <li class="row openable" onclick={(e) => reveal(e, bucket)}>
+          <div class="row-main">
+            <div class="head">
+              <button class="reveal row-name" onclick={() => (showingId = bucket.id)} title="Show {bucket.name} in detail">
+                {bucket.name}
+              </button>
+              {#if bucket.locked}<span class="pill muted">locked</span>{/if}
+              {#if bucket.progress !== null && bucket.target}
+                <span class="bar" title="{bucket.progress.toFixed(0)}% of {money(bucket.target)}">
+                  <span class="fill" style:width="{Math.min(bucket.progress, 100)}%"></span>
+                </span>
+              {/if}
+            </div>
+            <div class="row-meta">
+              cash {money(bucket.cash)}
+              {#if bucket.invested !== "0.00"} · invested {money(bucket.invested)}{/if}
+              {#if bucket.contributions !== "0.00"} · contributions {money(bucket.contributions)}{/if}
+              {#if bucket.target} · of {money(bucket.target)}{/if}
+              {#if bucket.fundedBy.length > 0}
+                · {money(bucket.fundedMonthly)}/mo from {bucket.fundedBy.length} line{bucket
+                  .fundedBy.length === 1
+                  ? ""
+                  : "s"}
+              {/if}
+            </div>
+          </div>
+
+          <span class="row-amount" class:pos={!bucket.total.startsWith("-")} class:neg={bucket.total.startsWith("-")}>{money(bucket.total)}</span>
+
+          <div class="row-actions">
+            <button class="bare" onclick={() => start(bucket, "add")} disabled={busy} title="Add">
+              +
+            </button>
+            <button class="bare" onclick={() => start(bucket, "spend")} disabled={busy} title="Spend">
+              −
+            </button>
+            <button
+              class="bare"
+              onclick={() => start(bucket, "move")}
+              disabled={busy || bucket.locked || buckets.length < 2}
+              title={bucket.locked ? "This bucket is locked" : "Move"}>→</button
+            >
+            <button
+              class="bare"
+              onclick={() => start(bucket, "set")}
+              disabled={busy}
+              title="Set balance">=</button
+            >
+            <button class="bare" onclick={() => edit(bucket)} disabled={busy}>Edit</button>
+            <button
+              class="bare danger"
+              onclick={() => remove(bucket)}
+              disabled={busy || cannotDelete(bucket) !== ""}
+              title={cannotDelete(bucket) || "Delete"}>×</button
+            >
+          </div>
+        </li>
+      {/each}
+    </ul>
+  {/if}
+{:else}
+  <p class="empty">No savings buckets yet.</p>
+{/each}
 
 <style>
   .openable {

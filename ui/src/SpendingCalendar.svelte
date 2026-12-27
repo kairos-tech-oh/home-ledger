@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Modal from "./Modal.svelte";
   import { money, type ChargeView } from "./ledger";
 
   // A day-by-day grid of spending, one column per week, darker for bigger days.
@@ -14,6 +15,8 @@
   type Day = { t: number; iso: string; amount: number; count: number; level: number };
 
   let hovered = $state<Day | null>(null);
+  // The day opened by a click, to list its charges.
+  let opened = $state<Day | null>(null);
   let scroller = $state<HTMLDivElement | null>(null);
   let room = $state(0);
 
@@ -29,6 +32,7 @@
 
   const grid = $derived.by(() => {
     const totals = new Map<number, { amount: number; count: number }>();
+    const byDay = new Map<number, ChargeView[]>();
     for (const c of charges) {
       const t = parse(c.date);
       if (t === null) continue;
@@ -36,6 +40,7 @@
       day.amount += Number(c.amount) || 0;
       day.count += 1;
       totals.set(t, day);
+      byDay.set(t, [...(byDay.get(t) ?? []), c]);
     }
     const dated = [...totals.keys()];
     // All time has no window of its own; the charges make one.
@@ -82,7 +87,7 @@
       (best, e) => (best === null || e[1].amount > best[1].amount ? e : best),
       null,
     );
-    return { weeks, months, days: active.length, busiest };
+    return { weeks, months, days: active.length, busiest, byDay };
   });
 
   // Short windows grow their squares to use the card's width; long ones scroll.
@@ -94,6 +99,12 @@
     void grid;
     if (scroller) scroller.scrollLeft = scroller.scrollWidth;
   });
+
+  /** What a square says when pointed at. */
+  function tip(day: Day): string {
+    if (!day.count) return `${label(day.t)} · no spending`;
+    return `${label(day.t)} · ${money(String(day.amount))} · ${day.count} ${day.count === 1 ? "charge" : "charges"}`;
+  }
 
   function label(t: number): string {
     return new Date(t).toLocaleDateString(undefined, {
@@ -108,7 +119,10 @@
 
 <article class="calendar">
   <h3>Daily spending</h3>
-  <p class="sub">Darker squares are bigger spending days · purchase or fallback date</p>
+  <p class="sub">
+    Darker squares are bigger spending days · purchase or fallback date · point at a day for its
+    total, click it for its charges
+  </p>
   {#if !grid}
     <p class="faint">No dated charges to show</p>
   {:else}
@@ -137,9 +151,17 @@
                 width={cell}
                 height={cell}
                 rx="2"
-                role="presentation"
+                role="button"
+                tabindex="-1"
+                aria-label={tip(day)}
                 onmouseenter={() => (hovered = day)}
-              />
+                onclick={() => (opened = day)}
+                onkeydown={(e) => {
+                  if (e.key === "Enter") opened = day;
+                }}
+              >
+                <title>{tip(day)}</title>
+              </rect>
             {/if}
           {/each}
         {/each}
@@ -172,6 +194,36 @@
   {/if}
 </article>
 
+{#if opened && grid}
+  {@const list = grid.byDay.get(opened.t) ?? []}
+  <Modal onclose={() => (opened = null)} lightDismiss>
+    <div class="panel day-charges">
+      <h3>{label(opened.t)}</h3>
+      {#if list.length === 0}
+        <p class="muted">No spending this day.</p>
+      {:else}
+        <p class="muted">
+          <span data-amount>{money(String(opened.amount))}</span> across {list.length}
+          {list.length === 1 ? "charge" : "charges"}
+        </p>
+        <ul>
+          {#each list as charge, i (i)}
+            <li>
+              <span>
+                {charge.name}
+                <span class="muted">
+                  {[charge.member, charge.bucket || "everyday", charge.card].filter(Boolean).join(" · ")}{#if charge.inferred} · date from the statement{/if}
+                </span>
+              </span>
+              <span data-amount>{money(charge.amount)}</span>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+    </div>
+  </Modal>
+{/if}
+
 <style>
   .calendar {
     background: var(--raised);
@@ -202,6 +254,12 @@
   .axis {
     font-size: 9px;
     fill: var(--dim);
+  }
+  .day {
+    cursor: pointer;
+  }
+  .day:focus {
+    outline: none;
   }
   .day.on {
     stroke: var(--text);
@@ -248,5 +306,22 @@
     width: 10px;
     height: 10px;
     border-radius: calc(2px * var(--round, 1));
+  }
+  .day-charges h3 {
+    margin: 0 0 0.3rem;
+  }
+  .day-charges ul {
+    list-style: none;
+    margin: 0.5rem 0 0;
+    padding: 0;
+  }
+  .day-charges li {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.25rem 0;
+    border-bottom: var(--line, 1px) solid var(--hairline);
+    font-size: 0.82rem;
+    font-variant-numeric: tabular-nums;
   }
 </style>

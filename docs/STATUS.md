@@ -86,7 +86,7 @@ share would have proposed wiping the ledger.
 ### The screens
 
 Thirteen tabs: Dashboard, Accounts, Holdings, Retirement, Income, Budget,
-Buckets, Reconcile, Spending, Goals, Planning, History, Storage. Each
+Buckets, Statements, Spending, Goals, Planning, History, Storage. Each
 list-shaped tab toggles between cards and a table.
 Colour means something and only that: a name is white, green is money held,
 red is money owed, a pill's colour is its category.
@@ -96,12 +96,14 @@ red is money owed, a pill's colour is its category.
   5D/1M/1Y/5Y), the position, the trades, and a note when the ledger's price has
   drifted from the market.
 - **Retirement** — each account's plan: monthly contribution, automatic top-ups
-  and target weights. Top-ups due are added once at launch, as the prototype
-  does, and on demand. Plus the plugin's projection chart: 4, 6, 8 and 10% to
+  and target weights, plus salary, a yearly raise, a bonus, an employer match
+  and an employer base share. Top-ups due are added once at launch, as the
+  prototype does, and on demand; they include the employer's share, and a
+  weight that names a holding buys its share of the top-up into it. Plus the plugin's projection chart: 4, 6, 8 and 10% to
   the target year set in Settings > Retirement (per machine, seeded once from
   the plugin's prefs), with the same hover, rate cards and footnote. The
   figures match the plugin to the dollar; the cents differ as PORT.md records.
-- **Reconcile** — start and edit statements with their charges, settle one
+- **Statements** (formerly Reconcile) — start and edit card statements with their charges, settle one
   (buckets, source accounts and the card all move together), undo a settle
   exactly, delete an open one. Settle, undo and delete all ask first.
 - **Share prices** — a Finnhub key in the keychain, and a refresh that quotes
@@ -144,8 +146,8 @@ missing from the writer:
 - **Most forms are still only partly clicked through.** Since 2026-12-22,
   `e2e/` drives the built app in CI on every release pull request: every page
   opens without an error, and the bucket, goal, budget-template, encryption
-  and restore forms are submitted. The account, holding, statement and
-  retirement-plan forms are not driven yet.
+  and restore forms are submitted, as are the account, income and budget-line
+  forms. The holding, statement and retirement-plan forms are not driven yet.
 
 ### 2. The newest screens are unexercised
 

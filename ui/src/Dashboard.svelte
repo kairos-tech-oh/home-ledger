@@ -151,7 +151,7 @@
     <p><strong>Your dashboard is empty</strong></p>
     <p class="muted">
       Add the figures you want to see first: savings buckets, accounts, goals, retirement,
-      reconciliation, spending and more.
+      card statements, spending and more.
     </p>
     <div class="actions">
       <button onclick={() => { editing = true; editor = { widget: null }; }}>Add a widget</button>

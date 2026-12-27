@@ -156,16 +156,31 @@ pub async fn dry_run(state: &AppState, op: Value) -> Answer<Option<AuditEntry>> 
 /// The same edit path, callable from inside the app rather than from the UI.
 /// None means the edit was valid but had nothing to do, so nothing was queued.
 pub async fn apply_value(state: &AppState, op: Value) -> Answer<Option<Applied>> {
-    apply_as(state, op, "").await
+    apply_as(state, op, "", "").await
 }
 
 /// The same edit, labelled in the history with what brought it in, such as
 /// "plaid", after any label the program already gave itself.
 pub async fn apply_via(state: &AppState, op: Value, via: &str) -> Answer<Option<Applied>> {
-    apply_as(state, op, via).await
+    apply_as(state, op, via, "").await
 }
 
-async fn apply_as(state: &AppState, op: Value, via: &str) -> Answer<Option<Applied>> {
+/// An edit that takes back the change the history entry `undoes` records,
+/// marked so that entry shows as undone and cannot be undone twice.
+pub(crate) async fn apply_undoing(
+    state: &AppState,
+    op: Value,
+    undoes: &str,
+) -> Answer<Option<Applied>> {
+    apply_as(state, op, "", undoes).await
+}
+
+async fn apply_as(
+    state: &AppState,
+    mut op: Value,
+    via: &str,
+    undoes: &str,
+) -> Answer<Option<Applied>> {
     // Parsed here rather than in the outbox so a malformed op is refused
     // before it is queued, not on every later flush.
     let parsed: Op = serde_json::from_value(op.clone())
@@ -213,11 +228,22 @@ async fn apply_as(state: &AppState, op: Value, via: &str) -> Answer<Option<Appli
         relabelled = Writer::attributed(by);
         &relabelled
     };
-    let entry = match writer.apply(&mut ledger, &parsed) {
+    let mut entry = match writer.apply(&mut ledger, &parsed) {
         Ok(entry) => entry,
         Err(WriteError::Unchanged(_)) => return Ok(None),
         Err(e) => return Err(e.into()),
     };
+    entry.undoes = undoes.to_string();
+
+    // The queued edit is replayed onto the source of truth, where a create
+    // would otherwise pick a new id. Given the one it made here, it makes the
+    // same record, so the history and its undo name the one really there.
+    if entry.op == "create"
+        && let Some(undo) = &entry.undo
+        && let Some(fields) = op.as_object_mut()
+    {
+        fields.insert("id".into(), Value::String(undo.id.clone()));
+    }
 
     let queued = live
         .engine

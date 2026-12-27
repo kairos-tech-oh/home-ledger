@@ -4,7 +4,7 @@
 //! nothing reaches a JavaScript number on its way to being displayed, and
 //! every derived figure is worked out here rather than in the interface.
 
-use crate::commands::Answer;
+use crate::commands::{Answer, CommandError};
 use crate::state::AppState;
 use ledger_domain::{Ledger, Money};
 use rust_decimal::Decimal;
@@ -105,6 +105,8 @@ pub struct IncomeView {
     pub notes: String,
     /// The monthly total divided by how often this stream actually pays.
     pub per_paycheck: String,
+    /// `yyyy-mm-dd` of one payday, or empty when none is set.
+    pub pay_date: String,
 }
 
 #[derive(Serialize)]
@@ -165,9 +167,19 @@ pub struct PlannedDrawView {
 pub struct EarnerView {
     pub owner: String,
     pub monthly: String,
+    /// The share of the household's costs carried: chosen, or by income.
     pub percent: f64,
+    /// The share of the household's income earned.
+    pub income_percent: f64,
     pub paychecks_per_month: f64,
     pub streams: usize,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct IncomeShareView {
+    pub owner: String,
+    pub percent: String,
 }
 
 #[derive(Serialize)]
@@ -216,6 +228,19 @@ pub struct SleeveView {
     pub name: String,
     pub percent: String,
     pub asset_class: String,
+    /// The holding this share of each top-up buys, or empty for cash.
+    pub holding_id: String,
+}
+
+/// A holding a retirement account's weights can buy into.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HoldingChoice {
+    pub id: String,
+    pub name: String,
+    pub ticker: String,
+    /// Whether it has a price a top-up can buy at.
+    pub priced: bool,
 }
 
 #[derive(Serialize)]
@@ -237,6 +262,21 @@ pub struct RetirementView {
     pub accrued_through: String,
     pub sleeves: Vec<SleeveView>,
     pub holdings: usize,
+    /// The holdings on this account, for a weight to buy into.
+    pub holding_choices: Vec<HoldingChoice>,
+    /// What the employer adds in an ordinary month now, and in a year with
+    /// the bonus.
+    pub employer: String,
+    pub employer_yearly: String,
+    // The plan's terms as typed, for the editor.
+    pub salary: Option<String>,
+    pub raise_percent: Option<String>,
+    pub bonus_percent: Option<String>,
+    pub match_percent: Option<String>,
+    pub match_limit_percent: Option<String>,
+    pub base_percent: Option<String>,
+    pub base_salary_cap: Option<String>,
+    pub base_yearly: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -316,6 +356,61 @@ pub struct GoalView {
     pub progress: Option<f64>,
     /// Target less saved, never below zero. None without a target.
     pub remaining: Option<String>,
+    /// `yyyy-mm-dd`, or empty when the goal has no date.
+    pub target_date: String,
+}
+
+/// How a goal with a target and a date is doing, as of the window's today.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GoalPaceView {
+    pub id: String,
+    /// "reached", "on-track", "behind", "overdue" or "not-linked".
+    pub status: &'static str,
+    /// To one decimal place.
+    pub months_left: f64,
+    pub needed_monthly: Option<String>,
+    /// None when no budget line feeds the bucket.
+    pub going_in: Option<String>,
+    /// What the bucket will hold on the date.
+    pub projected: String,
+    pub shortfall: Option<String>,
+}
+
+/// Every goal that has both a target and a date. `today` is the window's
+/// own calendar day, as Planning takes it.
+pub async fn goal_paces(state: &AppState, today: String) -> Answer<Vec<GoalPaceView>> {
+    let Some(today) = ledger_math::planning::Day::parse(&today) else {
+        return Err(CommandError::Message("dates must be yyyy-mm-dd".into()));
+    };
+    let shown = crate::commands::shown(state).await?;
+    Ok(goal_paces_of(&shown.ledger, today))
+}
+
+pub fn goal_paces_of(doc: &Ledger, today: ledger_math::planning::Day) -> Vec<GoalPaceView> {
+    use ledger_math::PaceStatus;
+    use rust_decimal::prelude::ToPrimitive;
+    doc.goals
+        .iter()
+        .filter_map(|goal| {
+            let pace = ledger_math::goal_pace(doc, goal, today)?;
+            Some(GoalPaceView {
+                id: goal.id.clone(),
+                status: match pace.status {
+                    PaceStatus::Reached => "reached",
+                    PaceStatus::OnTrack => "on-track",
+                    PaceStatus::Behind => "behind",
+                    PaceStatus::Overdue => "overdue",
+                    PaceStatus::NotLinked => "not-linked",
+                },
+                months_left: pace.months_left.round_dp(1).to_f64().unwrap_or(0.0),
+                needed_monthly: pace.needed_monthly.map(amount),
+                going_in: pace.going_in.map(amount),
+                projected: amount(pace.projected),
+                shortfall: pace.shortfall.map(amount),
+            })
+        })
+        .collect()
 }
 
 #[derive(Serialize)]
@@ -378,6 +473,10 @@ pub struct LedgerView {
     pub retirement: Vec<RetirementView>,
     pub reconciliations: Vec<ReconciliationView>,
     pub earners: Vec<EarnerView>,
+    /// The split chosen on the Income page, as stored, and whether it is the
+    /// one in use: it stops applying when it no longer names every earner.
+    pub income_split: Vec<IncomeShareView>,
+    pub income_split_in_use: bool,
     /// Nearest to done first, goals without a target last.
     pub goals: Vec<GoalView>,
     pub goal_totals: GoalTotalsView,
@@ -419,6 +518,15 @@ pub async fn ledger(state: &AppState) -> Answer<LedgerView> {
         retirement: retirement_of(&doc),
         reconciliations: reconciliations_of(&doc),
         earners: earners_of(&doc),
+        income_split: doc
+            .income_split()
+            .into_iter()
+            .map(|s| IncomeShareView {
+                owner: s.owner,
+                percent: amount(s.percent),
+            })
+            .collect(),
+        income_split_in_use: ledger_math::income_split_in_use(&doc),
         goals: goals_of(&doc),
         goal_totals: goal_totals_of(&doc),
         templates: templates_of(&doc),
@@ -603,6 +711,7 @@ fn income_of(doc: &Ledger) -> Vec<IncomeView> {
                 account_name: name_of_account(doc, &stream.account_id),
                 notes: stream.notes.clone(),
                 per_paycheck: amount(per_paycheck),
+                pay_date: stream.pay_date.clone(),
             }
         })
         .collect()
@@ -748,6 +857,7 @@ fn retirement_of(doc: &Ledger) -> Vec<RetirementView> {
                                 name: s.name.clone(),
                                 percent: amount(s.percent),
                                 asset_class: s.asset_class.clone(),
+                                holding_id: s.holding_id.clone(),
                             })
                             .collect()
                     })
@@ -757,6 +867,29 @@ fn retirement_of(doc: &Ledger) -> Vec<RetirementView> {
                     .iter()
                     .filter(|h| h.account_id == account.id)
                     .count(),
+                holding_choices: doc
+                    .investments
+                    .iter()
+                    .filter(|h| h.account_id == account.id)
+                    .map(|h| HoldingChoice {
+                        id: h.id.clone(),
+                        name: h.name.clone(),
+                        ticker: h.ticker.clone(),
+                        priced: h.price.unwrap_or(h.avg_cost) > Money::ZERO,
+                    })
+                    .collect(),
+                employer: amount(standing.employer),
+                employer_yearly: amount(Money::new(
+                    ledger_math::retirement_terms(doc, &account.id).employer_yearly(),
+                )),
+                salary: block.and_then(|b| b.salary).map(amount),
+                raise_percent: block.and_then(|b| b.raise_percent).map(amount),
+                bonus_percent: block.and_then(|b| b.bonus_percent).map(amount),
+                match_percent: block.and_then(|b| b.match_percent).map(amount),
+                match_limit_percent: block.and_then(|b| b.match_limit_percent).map(amount),
+                base_percent: block.and_then(|b| b.base_percent).map(amount),
+                base_salary_cap: block.and_then(|b| b.base_salary_cap).map(amount),
+                base_yearly: block.and_then(|b| b.base_yearly).map(amount),
             }
         })
         .collect()
@@ -893,6 +1026,7 @@ fn goals_of(doc: &Ledger) -> Vec<GoalView> {
                 saved: amount(saved),
                 progress: ledger_math::goal_progress(doc, goal),
                 remaining: target.map(|t| amount((t - saved).floor_at_zero())),
+                target_date: goal.target_date.clone(),
             }
         })
         .collect()
@@ -921,6 +1055,7 @@ fn earners_of(doc: &Ledger) -> Vec<EarnerView> {
             owner: earner.owner,
             monthly: amount(earner.monthly),
             percent: earner.percent.to_f64().unwrap_or(0.0),
+            income_percent: earner.income_percent.to_f64().unwrap_or(0.0),
             paychecks_per_month: earner.paychecks_per_month.to_f64().unwrap_or(0.0),
             streams: earner.count,
         })
@@ -972,8 +1107,85 @@ pub async fn audit_entries(state: &AppState) -> Vec<ledger_domain::records::Audi
     gathered(state).await.entries
 }
 
+/// Takes back the change one history entry records, by applying the edit
+/// that reverses it. Refused when the change carries none, has been undone
+/// already, or when what it changed has changed again since.
+pub async fn history_undo(state: &AppState, id: String) -> Answer<crate::commands::Applied> {
+    state.not_in_demo("undo a change")?;
+    let entries = gathered(state).await.entries;
+    let Some(entry) = entries.iter().find(|e| e.id == id) else {
+        return Err(CommandError::Message(
+            "that change is no longer in the history".into(),
+        ));
+    };
+    let Some(undo) = entry.undo.clone() else {
+        return Err(CommandError::Message(
+            "that change cannot be undone from here".into(),
+        ));
+    };
+    let all: Vec<_> = entries.iter().collect();
+    if ledger_writer::undo::undone(&all).contains(&id) {
+        return Err(CommandError::Message(
+            "that change is undone already".into(),
+        ));
+    }
+    // Put back by undoing its undo: that newer step is the one to take back,
+    // or a money move would come out twice.
+    if ledger_writer::undo::taken_back(&all).contains(&id) {
+        return Err(CommandError::Message(
+            "that change was put back by undoing its undo; undo the newest step instead".into(),
+        ));
+    }
+    let current = crate::commands::shown(state).await?.ledger;
+    ledger_writer::undo::check(&current, &undo)
+        .map_err(|e| CommandError::Message(e.to_string()))?;
+    crate::commands::apply_undoing(state, undo.op, &id)
+        .await?
+        .ok_or_else(|| CommandError::Message("there was nothing left to undo".into()))
+}
+
+/// Whether each entry can be undone now: "ready", "undone", "redone" (put
+/// back by undoing its undo, so that newer step is the one to undo),
+/// "changed" with why it cannot, or empty for a change that carries no undo.
+fn undo_states(
+    entries: &[ledger_domain::records::AuditEntry],
+    current: Option<&Ledger>,
+) -> std::collections::HashMap<String, (&'static str, String)> {
+    let all: Vec<_> = entries.iter().collect();
+    let undone = ledger_writer::undo::undone(&all);
+    let taken_back = ledger_writer::undo::taken_back(&all);
+    entries
+        .iter()
+        .filter_map(|entry| {
+            let undo = entry.undo.as_ref()?;
+            let state = if undone.contains(&entry.id) {
+                ("undone", String::new())
+            } else if taken_back.contains(&entry.id) {
+                ("redone", String::new())
+            } else {
+                match current.map(|doc| ledger_writer::undo::check(doc, undo)) {
+                    Some(Err(why)) => ("changed", why.to_string()),
+                    _ => ("ready", String::new()),
+                }
+            };
+            Some((entry.id.clone(), state))
+        })
+        .collect()
+}
+
 pub async fn history_of(state: &AppState) -> HistoryView {
     let gathered = gathered(state).await;
+    // Not in demo mode: the made-up copy is not what an undo would change.
+    let current = if state.demo.lock().unwrap().is_some() {
+        None
+    } else {
+        crate::commands::shown(state).await.ok().map(|s| s.ledger)
+    };
+    let mut states = if current.is_some() {
+        undo_states(&gathered.entries, current.as_ref())
+    } else {
+        Default::default()
+    };
 
     HistoryView {
         problems: gathered.problems,
@@ -984,7 +1196,14 @@ pub async fn history_of(state: &AppState) -> HistoryView {
             .into_iter()
             .rev()
             .take(200)
-            .map(|entry| HistoryEntry {
+            .map(|entry| {
+                let (undo, undo_blocked) = states.remove(&entry.id).unwrap_or(("", String::new()));
+                (entry, undo, undo_blocked)
+            })
+            .map(|(entry, undo, undo_blocked)| HistoryEntry {
+                undo,
+                undo_blocked,
+                undoes: !entry.undoes.is_empty(),
                 id: entry.id,
                 at: entry.at,
                 action: entry.action,
@@ -1029,6 +1248,7 @@ pub struct ProjectionPointView {
 pub struct ProjectionMonthView {
     pub value: String,
     pub contributed: String,
+    pub employer: String,
     pub growth: String,
 }
 
@@ -1040,6 +1260,7 @@ pub struct ProjectionLineView {
     pub months: Vec<ProjectionMonthView>,
     pub value: String,
     pub contributed: String,
+    pub employer: String,
     pub growth: String,
 }
 
@@ -1052,6 +1273,10 @@ pub struct ProjectionView {
     pub start_month: i64,
     pub start: String,
     pub monthly: String,
+    /// What employers add in an ordinary month now.
+    pub employer: String,
+    /// True when raises, a bonus or an employer's share are projected.
+    pub planned: bool,
     pub lines: Vec<ProjectionLineView>,
 }
 
@@ -1101,6 +1326,8 @@ pub fn projection_view(
         start_month,
         start: amount(start),
         monthly: amount(projected.monthly),
+        employer: amount(projected.employer),
+        planned: projected.planned,
         lines: projected
             .lines
             .into_iter()
@@ -1108,6 +1335,7 @@ pub fn projection_view(
                 rate: line.rate.normalize().to_string(),
                 value: amount(line.value),
                 contributed: amount(line.contributed),
+                employer: amount(line.employer),
                 growth: amount(line.growth),
                 points: line
                     .points
@@ -1117,11 +1345,13 @@ pub fn projection_view(
                         value: amount(p.value),
                     })
                     .collect(),
-                months: ledger_math::project_monthly(start, projected.monthly, line.rate, years)
+                months: line
+                    .months
                     .into_iter()
                     .map(|p| ProjectionMonthView {
                         value: amount(p.value),
                         contributed: amount(p.contributed),
+                        employer: amount(p.employer),
                         growth: amount(p.value - start - p.contributed),
                     })
                     .collect(),
@@ -1146,6 +1376,14 @@ pub struct HistoryEntry {
     pub via: String,
     pub amount: Option<String>,
     pub changes: Vec<String>,
+    /// "ready" to undo, "undone" already, "redone" by undoing its undo (so
+    /// that newer step is the one to undo), "changed" since so it cannot
+    /// be, or empty for a change that carries no undo.
+    pub undo: &'static str,
+    /// With "changed": why it cannot be undone.
+    pub undo_blocked: String,
+    /// True for an entry that was itself an undo.
+    pub undoes: bool,
 }
 
 #[cfg(test)]

@@ -60,6 +60,8 @@ export interface IncomeView {
   accountName: string;
   notes: string;
   perPaycheck: string;
+  /** `yyyy-mm-dd` of one payday, or empty when none is set. */
+  payDate: string;
 }
 
 export interface SplitView {
@@ -134,6 +136,16 @@ export interface SleeveView {
   name: string;
   percent: string;
   assetClass: string;
+  /** The holding this share of each top-up buys, or "" to keep it as cash. */
+  holdingId: string;
+}
+
+export interface HoldingChoice {
+  id: string;
+  name: string;
+  ticker: string;
+  /** Whether it has a price a top-up can buy at. */
+  priced: boolean;
 }
 
 export interface RetirementView {
@@ -150,6 +162,18 @@ export interface RetirementView {
   accruedThrough: string;
   sleeves: SleeveView[];
   holdings: number;
+  holdingChoices: HoldingChoice[];
+  /** What the employer adds in an ordinary month now, and in a year with the bonus. */
+  employer: string;
+  employerYearly: string;
+  salary: string | null;
+  raisePercent: string | null;
+  bonusPercent: string | null;
+  matchPercent: string | null;
+  matchLimitPercent: string | null;
+  basePercent: string | null;
+  baseSalaryCap: string | null;
+  baseYearly: string | null;
 }
 
 export interface ReconLineView {
@@ -208,7 +232,10 @@ export interface Cover {
 export interface EarnerView {
   owner: string;
   monthly: string;
+  /** The share of the household's costs carried: chosen, or by income. */
   percent: number;
+  /** The share of the household's income earned. */
+  incomePercent: number;
   paychecksPerMonth: number;
   streams: number;
 }
@@ -223,6 +250,21 @@ export interface GoalView {
   saved: string;
   progress: number | null;
   remaining: string | null;
+  /** `yyyy-mm-dd`, or empty when the goal has no date. */
+  targetDate: string;
+}
+
+/** How a goal with a target and a date is doing, as of today on this machine. */
+export interface GoalPaceView {
+  id: string;
+  status: "reached" | "on-track" | "behind" | "overdue" | "not-linked";
+  monthsLeft: number;
+  neededMonthly: string | null;
+  /** Null when no budget line feeds the bucket. */
+  goingIn: string | null;
+  /** What the bucket will hold on the date. */
+  projected: string;
+  shortfall: string | null;
 }
 
 export interface GoalTotalsView {
@@ -627,6 +669,9 @@ export interface LedgerView {
   retirement: RetirementView[];
   reconciliations: ReconciliationView[];
   earners: EarnerView[];
+  /** The split chosen on the Income page, and whether it is the one in use. */
+  incomeSplit: { owner: string; percent: string }[];
+  incomeSplitInUse: boolean;
   goals: GoalView[];
   goalTotals: GoalTotalsView;
   templates: TemplateView[];
@@ -665,6 +710,56 @@ export interface HistoryEntry {
   via: string;
   amount: string | null;
   changes: string[];
+  /**
+   * "ready" to undo, "undone" already, "redone" by undoing its undo (that
+   * newer step is the one to undo), "changed" since, or "" when it cannot be.
+   */
+  undo: "" | "ready" | "undone" | "redone" | "changed";
+  /** With "changed": why it cannot be undone. */
+  undoBlocked: string;
+  /** True for an entry that was itself an undo. */
+  undoes: boolean;
+}
+
+/** One payday or planned draw on the cash-flow calendar. */
+export interface CashEvent {
+  source: "payday" | "draw";
+  label: string;
+  /** Positive in, negative out. */
+  amount: string;
+  accountId: string;
+  account: string;
+  /** False on an account with no running balance here, such as a card. */
+  counted: boolean;
+  /** True when no account was named and the usual one was taken. */
+  assumed: boolean;
+}
+
+export interface CashAccountFlow {
+  id: string;
+  name: string;
+  start: string;
+  end: string;
+  lowest: string;
+  lowestOn: string;
+  firstBelow: string | null;
+  dailySpending: string;
+  paidIn: string;
+  paidOut: string;
+  /** The balance at the end of each day, the first day first. */
+  balances: string[];
+}
+
+export interface CashFlowView {
+  from: string;
+  to: string;
+  floor: string;
+  /** Only the days something lands on, earliest first. */
+  days: { date: string; events: CashEvent[] }[];
+  accounts: CashAccountFlow[];
+  unplaced: { label: string; missing: "pay-date" | "account" | "draw-date" }[];
+  /** The account taken for what names none; empty when nothing did. */
+  assumed: string;
 }
 
 /** An edit, shaped the way the writer expects it. */
@@ -698,6 +793,7 @@ export type Op =
   | { op: "type-delete"; list: "budget" | "investment"; name: string }
   | { op: "dashboard-set"; dashboard: { v: 1; widgets: Widget[] } }
   | { op: "account-order-set"; order: string[] }
+  | { op: "income-split-set"; shares: { owner: string; percent: string }[] }
   | { op: "theme-set"; theme: ColorTheme }
   | { op: "theme-delete"; id: string }
   | { op: "style-set"; style: PackStyle }
@@ -778,7 +874,9 @@ export interface ProjectionPointView {
 
 export interface ProjectionMonthView {
   value: string;
+  /** Everything paid in so far, the employer's share included. */
   contributed: string;
+  employer: string;
   growth: string;
 }
 
@@ -788,6 +886,7 @@ export interface ProjectionLineView {
   months: ProjectionMonthView[];
   value: string;
   contributed: string;
+  employer: string;
   growth: string;
 }
 
@@ -798,6 +897,10 @@ export interface ProjectionView {
   startMonth: number;
   start: string;
   monthly: string;
+  /** What employers add in an ordinary month now. */
+  employer: string;
+  /** True when raises, a bonus or an employer's share are projected. */
+  planned: boolean;
   lines: ProjectionLineView[];
 }
 
@@ -1047,9 +1150,13 @@ export const restore = {
 
 export const ledger = {
   read: () => invoke<LedgerView>("ledger"),
+  /** Every goal with both a target and a date. */
+  goalPaces: () => invoke<GoalPaceView[]>("goal_paces", { today: localToday() }),
   history: () => invoke<HistoryView>("history"),
   /** Reads one machine's plain history as it is and encrypts it in place. */
   historyTrust: (install: string) => invoke<number>("history_trust", { install }),
+  /** Takes back the change one history entry records. */
+  historyUndo: (id: string) => invoke<Applied>("history_undo", { id }),
   bucketDetail: (id: string) =>
     invoke<BucketDetail>("bucket_detail", {
       id,
@@ -1061,6 +1168,9 @@ export const ledger = {
   projection: () => invoke<ProjectionView>("projection"),
   /** Both dates as `yyyy-mm-dd`; `from` is today on this machine's calendar. */
   planning: (from: string, to: string) => invoke<PlanningView>("planning", { from, to }),
+  /** From today on this machine to `to`, warning of a balance below `floor`. */
+  cashFlow: (to: string, floor: string) =>
+    invoke<CashFlowView>("cash_flow", { from: localToday(), to, floor }),
   /** Periods end today on this machine, and settlements land on its days. */
   spending: (period: string, from: string, to: string, status: string) =>
     invoke<SpendingView>("spending", {
@@ -1104,13 +1214,18 @@ export const accountKinds = [
 ] as const;
 
 export const frequencies = [
-  { value: "weekly", label: "Weekly" },
-  { value: "biweekly", label: "Every 2 weeks" },
-  { value: "semimonthly", label: "Twice a month" },
-  { value: "monthly", label: "Monthly" },
-  { value: "quarterly", label: "Quarterly" },
-  { value: "annual", label: "Annually" },
+  { value: "weekly", label: "Weekly", perYear: 52 },
+  { value: "biweekly", label: "Every 2 weeks", perYear: 26 },
+  { value: "semimonthly", label: "Twice a month", perYear: 24 },
+  { value: "monthly", label: "Monthly", perYear: 12 },
+  { value: "quarterly", label: "Quarterly", perYear: 4 },
+  { value: "annual", label: "Annually", perYear: 1 },
 ] as const;
+
+/** Paychecks a year at this cadence; every two weeks when it is not known, as in the ledger. */
+export function paychecksPerYear(frequency: string): number {
+  return frequencies.find((f) => f.value === frequency)?.perYear ?? 26;
+}
 
 export const drawIntervals = [
   { value: "weekly", label: "Weekly" },

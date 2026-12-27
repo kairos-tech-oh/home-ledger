@@ -13,6 +13,7 @@
   import Reconcile from "./Reconcile.svelte";
   import Goals from "./Goals.svelte";
   import Planning from "./Planning.svelte";
+  import CashCalendar from "./CashCalendar.svelte";
   import AiReview from "./AiReview.svelte";
   import Spending from "./Spending.svelte";
   import Dashboard from "./Dashboard.svelte";
@@ -21,7 +22,18 @@
   import UnlockScreen from "./UnlockScreen.svelte";
   import NameThisComputer from "./NameThisComputer.svelte";
   import Welcome from "./Welcome.svelte";
+  import Checklist from "./Checklist.svelte";
+  import StepDone from "./StepDone.svelte";
   import { finishGuide, wantsGuide } from "./guide";
+  import {
+    checklist,
+    finishChecklist,
+    setChecklist,
+    startChecklist,
+    stepsOf,
+    wantsChecklist,
+    type Step,
+  } from "./setup-steps.svelte";
   import { encryption } from "./encryption";
   import { ledger as ledgerApi, money, type LedgerView } from "./ledger";
   import { storage, type Setup } from "./storage";
@@ -54,8 +66,9 @@
       pages: [
         ["income", "Income"],
         ["budget", "Budget"],
-        ["reconcile", "Reconcile"],
+        ["reconcile", "Statements"],
         ["spending", "Spending"],
+        ["calendar", "Calendar"],
       ],
     },
     {
@@ -96,8 +109,35 @@
   function endGuide(page?: string) {
     finishGuide();
     guiding = false;
+    startChecklist();
+    followChecklist();
     tab = "dashboard";
     if (page) open(page);
+  }
+
+  // The getting-started checklist, and the step just done while it is up.
+  const steps = $derived(view ? stepsOf(view) : []);
+  const nextStep = $derived(steps.find((s) => !s.done) ?? null);
+  let listing = $state(false);
+  let justDone = $state<Step | null>(null);
+  let doneBefore: string[] | null = null;
+
+  /** After every read: a step done since the last one gets the pop-up. */
+  function followChecklist() {
+    if (!view || !setup?.setupComplete || guiding || privacy.demo) {
+      listing = false;
+      doneBefore = null;
+      return;
+    }
+    const before = doneBefore;
+    doneBefore = steps.filter((s) => s.done).map((s) => s.page);
+    listing = wantsChecklist(steps);
+    if (!listing) return;
+    if (before && checklist.on) justDone = steps.find((s) => s.done && !before.includes(s.page)) ?? justDone;
+    if (!nextStep) {
+      finishChecklist();
+      listing = false;
+    }
   }
 
   // Applied to the document rather than a wrapper, because the ground is
@@ -143,6 +183,7 @@
       revision += 1;
       if (setup && !setup.setupComplete) tab = "storage";
       guiding = !!setup?.setupComplete && !privacy.demo && !!view && wantsGuide(view);
+      followChecklist();
     } catch (e) {
       // A read refused because the ledger is encrypted and this machine has
       // no key: offer to unlock rather than showing an error.
@@ -310,6 +351,9 @@
   {:else if tab === "storage" && setup}
     <Storage {setup} {stores} {firstRun} start={settingsStart} onchanged={(next) => { setup = next; load(); }} />
   {:else if tab === "dashboard"}
+    {#if listing && checklist.on}
+      <Checklist {steps} onopen={open} onhide={() => setChecklist(false)} />
+    {/if}
     <Dashboard {revision} onchanged={load} onopen={open} />
   {:else if tab === "accounts" && view}
     <Accounts accounts={view.accounts} order={view.accountOrder} {overview} onchanged={load} />
@@ -323,7 +367,7 @@
       onchanged={load}
     />
   {:else if tab === "retirement" && view}
-    <Retirement retirement={view.retirement} onchanged={load} />
+    <Retirement {revision} retirement={view.retirement} onchanged={load} />
   {:else if tab === "reconcile" && view}
     <Reconcile
       reconciliations={view.reconciliations}
@@ -337,6 +381,8 @@
       income={view.income}
       accounts={view.accounts}
       earners={view.earners}
+      split={view.incomeSplit}
+      splitInUse={view.incomeSplitInUse}
       {overview}
       onchanged={load}
     />
@@ -369,10 +415,20 @@
     <Spending {revision} onchanged={load} />
   {:else if tab === "planning"}
     <Planning {revision} />
+  {:else if tab === "calendar"}
+    <CashCalendar {revision} onopen={open} />
   {:else if tab === "aireview"}
     <AiReview {revision} onsetup={() => { settingsStart = "ai"; tab = "storage"; }} />
   {:else if tab === "history"}
     <History onchanged={load} />
+  {/if}
+  {#if justDone}
+    <StepDone
+      finished={justDone}
+      next={nextStep}
+      onopen={(page) => { justDone = null; open(page); }}
+      onclose={() => (justDone = null)}
+    />
   {/if}
   {/if}
 </main>

@@ -99,7 +99,7 @@
     </select>
   </label>
   <label class="field">
-    <span>Reconciliation status</span>
+    <span>Statement status</span>
     <select bind:value={status}>
       {#each spendingStatuses as s (s.value)}<option value={s.value}>{s.label}</option>{/each}
     </select>
@@ -147,7 +147,7 @@
     {:else}
       {period === "all" ? "All recorded dates" : `${report.start} through ${report.end}`} ·
       spending uses purchase dates, then statement dates, then settlement dates. Withdrawals
-      use settlement dates. Reconciliation charges only; holdings, transfers and budget plans
+      use settlement dates. Statement charges only; holdings, transfers and budget plans
       are not spending.
     {/if}
   </p>

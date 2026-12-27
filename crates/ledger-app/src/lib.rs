@@ -10,6 +10,7 @@ pub mod ai_review;
 pub mod audit;
 pub mod bank;
 pub mod bucket_detail;
+pub mod cashflow;
 pub mod clock;
 pub mod commands;
 pub mod dashboard;
@@ -30,6 +31,8 @@ pub mod sponsor_themes;
 pub mod state;
 pub mod storage;
 pub mod transactions;
+#[cfg(test)]
+mod undo_tests;
 pub mod views;
 
 pub use commands::{Answer, CommandError};
