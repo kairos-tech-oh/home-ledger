@@ -34,6 +34,7 @@ pub mod transactions;
 #[cfg(test)]
 mod undo_tests;
 pub mod views;
+pub mod wishlist;
 
 pub use commands::{Answer, CommandError};
 pub use state::{AppState, Client};

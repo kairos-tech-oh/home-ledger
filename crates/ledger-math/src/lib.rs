@@ -19,6 +19,7 @@ pub mod retirement;
 pub mod shortfall;
 pub mod snapshots;
 pub mod spending;
+pub mod wishes;
 
 use ledger_domain::records::{Account, Holding};
 use ledger_domain::{Ledger, Money};

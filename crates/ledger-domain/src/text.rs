@@ -6,6 +6,7 @@ pub const NAME_MAX: usize = 120;
 pub const TICKER_MAX: usize = 16;
 pub const NOTES_MAX: usize = 2000;
 pub const LINE_NOTES_MAX: usize = 500;
+pub const LINK_MAX: usize = 2000;
 
 /// Strip control characters, collapse runs of whitespace, and cut to a limit.
 /// Counts characters rather than bytes so a multi-byte name is not cut mid-glyph.
@@ -56,6 +57,42 @@ pub fn valid_id(value: &str) -> String {
 
 pub fn new_id() -> String {
     Uuid::new_v4().simple().to_string()
+}
+
+/// A web address that is safe to hand to a browser, or empty. Only `https`:
+/// a bare `shop.example/x` gains it and `http` becomes it. Too long is empty
+/// rather than cut, since half an address leads somewhere else.
+pub fn web_link(value: &str) -> String {
+    let text = value.trim();
+    let lower = text.to_ascii_lowercase();
+    let rest = if lower.starts_with("https://") {
+        &text[8..]
+    } else if lower.starts_with("http://") {
+        &text[7..]
+    } else {
+        text
+    };
+    let host = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    let (name, port) = host.split_once(':').unwrap_or((host, "443"));
+    // An address naming a user, `https://bank.example@other.example`, reads as
+    // one place and goes to another.
+    let host_ok = name.contains('.')
+        && !name.starts_with(['.', '-'])
+        && !name.ends_with('.')
+        && name
+            .chars()
+            .all(|c| c.is_alphanumeric() || matches!(c, '.' | '-'))
+        && port.parse::<u16>().is_ok();
+    let rest_ok = rest.chars().all(|c| {
+        !c.is_whitespace()
+            && !c.is_control()
+            && !matches!(c, '"' | '\'' | '<' | '>' | '`' | '\\' | '^' | '|')
+    });
+    if host_ok && rest_ok && rest.chars().count() <= LINK_MAX {
+        format!("https://{rest}")
+    } else {
+        String::new()
+    }
 }
 
 /// Pick `value` when it is one of `allowed`, else `fallback`.
@@ -116,6 +153,36 @@ mod tests {
         assert_eq!(valid_id(&good), good);
         assert_eq!(valid_id("short"), "");
         assert_eq!(valid_id(&"A".repeat(32)), "");
+    }
+
+    #[test]
+    fn a_link_is_an_https_page_or_nothing() {
+        for (given, kept) in [
+            (
+                "https://shop.example/a?b=1&c=2#d",
+                "https://shop.example/a?b=1&c=2#d",
+            ),
+            ("shop.example/desk", "https://shop.example/desk"),
+            (" HTTP://shop.example ", "https://shop.example"),
+            ("shop.example:8443/x", "https://shop.example:8443/x"),
+        ] {
+            assert_eq!(web_link(given), kept, "{given}");
+        }
+        for bad in [
+            "",
+            "a desk",
+            "desk",
+            "file:///c:/windows/system32/calc.exe",
+            "javascript:alert(1)",
+            "ftp://shop.example/x",
+            "\\\\server.example\\share",
+            "https://bank.example@other.example/",
+            "https://shop.example/\"x",
+            "https:///x",
+        ] {
+            assert_eq!(web_link(bad), "", "{bad}");
+        }
+        assert_eq!(web_link(&format!("shop.example/{}", "a".repeat(2000))), "");
     }
 
     #[test]

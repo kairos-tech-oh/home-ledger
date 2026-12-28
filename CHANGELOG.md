@@ -10,6 +10,25 @@ described here but have no tags of their own.
 
 ## [Unreleased]
 
+## [0.6.3] - 2026-12-28
+
+### Added
+- **A wishlist** under Plans → Wishlist, for things you want but have not
+  committed to. Give a wish a price, a priority, a link and the bucket you
+  would buy it from, and it says when that bucket could cover it, counting
+  what goes in each month and leaving enough for the draws already planned.
+  Wishes on the same bucket are ranked by priority, then by which has waited
+  longest, and each shows how far the ones ahead push it back. Each also shows
+  how long it has been on the list. When you decide, mark it bought (taking it
+  out of a bucket or not), make it a goal, plan the day you buy it, or drop
+  it; what left the list is kept below it and can be put back. Wishes count
+  towards no goal, total or AI review. `hl wishes` shows the list.
+
+### Fixed
+- The planned draws window on the Budget page no longer runs past its own right
+  edge, its fields are spaced like every other form, and a long schedule wraps
+  instead of being cut off.
+
 ## [0.6.2] - 2026-12-27
 
 ### Added

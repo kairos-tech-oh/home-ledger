@@ -52,6 +52,8 @@ pub fn run() {
             bridge::connect_drive,
             bridge::ledger,
             bridge::goal_paces,
+            bridge::wishlist,
+            bridge::wish_open,
             bridge::history,
             bridge::history_trust,
             bridge::history_undo,

@@ -9,7 +9,7 @@ use ledger_app::{Answer, AppState};
 use ledger_app::{
     bucket_detail as bd, cashflow as cf, commands as cmd, dashboard as dash, encryption as enc,
     planning as plan, quotes as q, restore as rp, snapshots as snap, spending as spend,
-    storage as st, transactions as tx, views as v,
+    storage as st, transactions as tx, views as v, wishlist as wl,
 };
 use ledger_config::{Secret, StoreConfig};
 use ledger_store::{StoreStatus, SyncState};
@@ -126,6 +126,8 @@ forward! {
 
     ledger() -> v::LedgerView => v::ledger;
     goal_paces(today: String) -> Vec<v::GoalPaceView> => v::goal_paces;
+    wishlist(today: String) -> wl::WishlistView => wl::wishlist;
+    wish_open(id: String) -> bool => wl::wish_open;
     bucket_detail(id: String, today: String, offset_minutes: i64)
         -> bd::BucketDetail => bd::bucket_detail;
     history() -> v::HistoryView => v::history;

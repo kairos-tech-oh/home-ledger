@@ -82,6 +82,12 @@ pub const DEFAULT_INVESTMENT_TYPES: &[&str] = &[
     "Other",
 ];
 
+/// How much a wish is wanted, most first: the order wishes on one bucket are
+/// taken in.
+pub const WISH_PRIORITIES: &[&str] = &["high", "medium", "low"];
+/// How a wish left the list. One still on it has no status.
+pub const WISH_STATUSES: &[&str] = &["bought", "goal", "planned", "dropped"];
+
 pub const TRADE_KINDS: &[&str] = &["buy", "sell"];
 pub const RECON_STATUSES: &[&str] = &["open", "settled"];
 
@@ -113,6 +119,7 @@ pub mod caps {
     /// Buy/sell history on one holding.
     pub const TRADES: usize = 500;
     pub const GOALS: usize = 100;
+    pub const WISHES: usize = 200;
     pub const TEMPLATES: usize = 20;
     /// Roth contribution splits on one account.
     pub const ALLOCATIONS: usize = 50;
@@ -418,6 +425,34 @@ pub struct Goal {
     /// unset, so a document written before this field reads back unchanged.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub target_date: String,
+}
+
+/// Something wanted but not committed to. It holds no money and counts towards
+/// no total: it becomes a goal or a planned draw once it is decided on.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Wish {
+    pub id: String,
+    pub name: String,
+    pub price: Option<Money>,
+    /// An `https` page, or empty.
+    pub link: String,
+    /// One of [`WISH_PRIORITIES`].
+    pub priority: String,
+    /// The bucket it would be bought from, or empty.
+    pub bucket_id: String,
+    pub notes: String,
+    /// `yyyy-mm-dd` it went on the list.
+    pub added_on: String,
+    /// Empty while it is on the list, else one of [`WISH_STATUSES`].
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub status: String,
+    /// `yyyy-mm-dd` it left the list.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub closed_on: String,
+    /// What it cost in the end, once bought.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub paid: Option<Money>,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
