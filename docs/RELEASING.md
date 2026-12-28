@@ -23,14 +23,15 @@ Actions made — not a new release made by hand from the tag — is what ships i
 
 ## Branches
 
-- **`develop`** is the default branch. Every change, and every Dependabot
-  update, arrives through a pull request into it, and those run the quick
-  checks only (`check`: formatting, lints, every test).
-- **`main`** holds only what has been released. The one way in is a **release
-  pull request from `develop`**, which runs everything above and also builds
-  the installers, unsigned, so a packaging problem shows before the tag. Slow
-  checks that only a release needs, such as driving the app's screens, run
-  here too.
+- **`develop`** is where work gathers. Every change arrives through a pull
+  request into it, and those run the quick checks only (`check`: formatting,
+  lints, every test). Dependabot opens its security updates against the default
+  branch, `main`: change the base to `develop` before merging one.
+- **`main`** is the default branch and holds only what has been released. The
+  one way in is a **release pull request from `develop`**, which runs
+  everything above and also builds the installers, unsigned, so a packaging
+  problem shows before the tag. Slow checks that only a release needs, such as
+  driving the app's screens, run here too.
 - **A hotfix** branches from `main`, comes back to `main` in its own release
   pull request, and `main` is then merged into `develop`.
 - **Every other branch**, hotfixes included, is named
