@@ -599,10 +599,46 @@ pub fn goal(mut record: Goal, keep: &str) -> Result<Goal, WriteError> {
     record.bucket_id = valid_id(&record.bucket_id);
     record.notes = plain(&record.notes, NOTES_MAX);
     // A date that does not exist is no date, not a refusal.
-    record.target_date = ledger_math::planning::Day::parse(record.target_date.trim())
-        .map(|day| day.iso())
-        .unwrap_or_default();
+    record.target_date = real_day(&record.target_date);
     Ok(record)
+}
+
+pub fn wish(mut record: Wish, keep: &str) -> Result<Wish, WriteError> {
+    record.name = plain(&record.name, NAME_MAX);
+    if record.name.is_empty() {
+        return refuse("wish needs a name");
+    }
+    record.id = if keep.is_empty() {
+        new_id()
+    } else {
+        keep.to_string()
+    };
+    // A price of nothing is no price: there is nothing to afford.
+    record.price = cents_opt(record.price)
+        .map(Money::abs)
+        .filter(|p| !p.is_zero());
+    record.link = web_link(&record.link);
+    record.priority = one_of(&record.priority, WISH_PRIORITIES, "medium");
+    record.bucket_id = valid_id(&record.bucket_id);
+    record.notes = plain(&record.notes, NOTES_MAX);
+    record.added_on = real_day(&record.added_on);
+    record.status = one_of(&record.status, WISH_STATUSES, "");
+    record.closed_on = if record.status.is_empty() {
+        String::new()
+    } else {
+        real_day(&record.closed_on)
+    };
+    record.paid = cents_opt(record.paid)
+        .map(Money::abs)
+        .filter(|_| record.status == "bought");
+    Ok(record)
+}
+
+/// A date that exists, or empty.
+pub(crate) fn real_day(value: &str) -> String {
+    ledger_math::planning::Day::parse(value.trim())
+        .map(|day| day.iso())
+        .unwrap_or_default()
 }
 
 fn template_item(mut record: TemplateItem) -> Option<TemplateItem> {

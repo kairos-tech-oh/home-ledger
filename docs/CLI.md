@@ -94,6 +94,7 @@ next release's package over it.
 | `hl accounts` · `hl accounts show <account>` | Accounts, or one in full with equity and what it secures |
 | `hl buckets` · `hl buckets show <bucket>` | Buckets, or one with its target, funding, commitments and shortfall |
 | `hl budget` · `hl income` · `hl goals` · `hl holdings` · `hl retirement` | As the app's screens |
+| `hl wishes` | The wishlist: when each wish's bucket could cover it, alone and after the wishes ahead of it, and how long it has been listed |
 | `hl statements` · `hl statements show <id or card>` | Card statements, or one with its charges and shortfalls |
 | `hl spending [--period 1m\|3m\|6m\|1y\|all\|custom] [--status all\|open\|settled] [--from D --to D]` | The Spending report |
 | `hl draws` · `hl draws show <line>` | Planned draws: every line's, or one line's, with what each comes to a month |
@@ -184,7 +185,7 @@ Each command runs as its own `hl`, so it behaves exactly as in a terminal,
 and its edits are labelled `phone` in the history unless the command gives
 its own `--via`. Only the reading and everyday editing commands are
 answered: `status`, `sync`, `summary`, `accounts`, `buckets`, `budget`,
-`income`, `goals`, `holdings`, `retirement`, `statements`, `draws`,
+`income`, `goals`, `wishes`, `holdings`, `retirement`, `statements`, `draws`,
 `spending`, `plan`, `history`, `export`, `payday`, `trade`, `prices`,
 `snapshot`, and `bank` alone or with `link`, `fetch` or `balances`. A
 statement imports only `--from-bank`, never from a file on the machine.

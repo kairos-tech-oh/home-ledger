@@ -275,6 +275,54 @@ export interface GoalTotalsView {
   remaining: string;
 }
 
+/** When a price can be met by the bucket behind it. */
+export interface WhenView {
+  status: "no-price" | "no-bucket" | "now" | "on" | "not-fed" | "out-of-reach";
+  /** `yyyy-mm-dd` with "on", else empty. */
+  date: string;
+  months: number;
+}
+
+export interface WishView {
+  id: string;
+  name: string;
+  price: string | null;
+  link: string;
+  priority: string;
+  bucketId: string;
+  bucketName: string;
+  notes: string;
+  addedOn: string;
+  daysListed: number | null;
+  /** Bought before anything else on the list. */
+  alone: WhenView;
+  /** The bucket holds the price today, but planned draws need it. */
+  spokenFor: boolean;
+  /** The wishes on the same bucket that come first, by name. */
+  ahead: string[];
+  /** Bought after those. */
+  inTurn: WhenView;
+}
+
+export interface ClosedWishView {
+  id: string;
+  name: string;
+  price: string | null;
+  status: "bought" | "goal" | "planned" | "dropped";
+  closedOn: string;
+  paid: string | null;
+  daysListed: number | null;
+}
+
+export interface WishlistView {
+  wishes: WishView[];
+  /** Newest first. */
+  closed: ClosedWishView[];
+  total: string;
+  priced: number;
+  coveredNow: number;
+}
+
 export interface DrawView {
   name: string;
   amount: string;
@@ -800,7 +848,17 @@ export type Op =
   | { op: "style-delete"; id: string }
   | { op: "review-delete"; id: string }
   | { op: "draw-set"; budgetId: string; id: string; record: Record<string, unknown> }
-  | { op: "draw-delete"; budgetId: string; id: string };
+  | { op: "draw-delete"; budgetId: string; id: string }
+  | { op: "wish-goal"; id: string; on: string }
+  | { op: "wish-draw"; id: string; budgetId: string; date: string; on: string }
+  | {
+      op: "wish-buy";
+      id: string;
+      paid: string | null;
+      bucketId: string;
+      on: string;
+      cover?: Cover;
+    };
 
 /** Token name to hex colour, for one mode. A token left out keeps the style's own. */
 export type Palette = Record<string, string>;
@@ -843,6 +901,7 @@ export type RecordKind =
   | "bucket"
   | "holding"
   | "goal"
+  | "wish"
   | "template";
 
 export interface Applied {
@@ -1130,6 +1189,7 @@ export interface DocumentReport {
   buckets: number;
   holdings: number;
   goals: number;
+  wishes: number;
   templates: number;
   reconciliations: number;
   skipped: string[];
@@ -1152,6 +1212,10 @@ export const ledger = {
   read: () => invoke<LedgerView>("ledger"),
   /** Every goal with both a target and a date. */
   goalPaces: () => invoke<GoalPaceView[]>("goal_paces", { today: localToday() }),
+  /** The wishlist, with when each could be bought as of today here. */
+  wishlist: () => invoke<WishlistView>("wishlist", { today: localToday() }),
+  /** Opens a wish's page in the person's own browser. */
+  wishOpen: (id: string) => invoke<boolean>("wish_open", { id }),
   history: () => invoke<HistoryView>("history"),
   /** Reads one machine's plain history as it is and encrypts it in place. */
   historyTrust: (install: string) => invoke<number>("history_trust", { install }),

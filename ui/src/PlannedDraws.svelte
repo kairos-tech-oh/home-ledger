@@ -198,11 +198,28 @@
 </div>
 
 <style>
+  /* Never wider than the dialog, whatever a name or schedule runs to. */
   .draws {
-    min-width: min(34rem, 100%);
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* Spaced as every other form is, which are panels themselves. */
+  form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: calc(0.45rem * var(--density, 1));
   }
   h4 {
-    margin: 0.6rem 0 0.4rem;
+    margin: 0.4rem 0 0;
+  }
+  form .actions {
+    margin-top: 0.3rem;
+  }
+  /* The one place a draw's whole schedule is shown, so it wraps. */
+  .row-meta {
+    white-space: normal;
+  }
+  .row-amount {
+    text-align: right;
   }
   .per {
     display: block;

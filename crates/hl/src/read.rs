@@ -256,6 +256,46 @@ pub async fn goals(s: &Session) -> Outcome {
     })
 }
 
+pub async fn wishes(s: &Session) -> Outcome {
+    let v = ledger_app::wishlist::wishlist(&s.state, Session::today().0)
+        .await
+        .map_err(Failure::from_app)?;
+    let when = |w: &ledger_app::wishlist::WhenView| match w.status {
+        "now" => "now".to_string(),
+        "on" => w.date.clone(),
+        "no-price" => "no price".to_string(),
+        "no-bucket" => "no bucket".to_string(),
+        "not-fed" => "nothing goes in".to_string(),
+        _ => "over 10 years".to_string(),
+    };
+    show(s.json, &v, |v| {
+        let mut t = Table::new(&[
+            "Wish",
+            "Price",
+            "Priority",
+            "Bucket",
+            "Covered",
+            "In turn",
+            "Days listed",
+        ])
+        .figures(&[1, 6]);
+        for w in &v.wishes {
+            t.row(vec![
+                w.name.clone(),
+                maybe_money(&w.price),
+                w.priority.clone(),
+                w.bucket_name.clone(),
+                when(&w.alone),
+                when(&w.in_turn),
+                w.days_listed
+                    .map(|d| d.to_string())
+                    .unwrap_or_else(|| "—".into()),
+            ]);
+        }
+        t.print();
+    })
+}
+
 pub async fn holdings(s: &Session) -> Outcome {
     let v = s.view().await?;
     show(s.json, &v.holdings, |holdings| {

@@ -12,6 +12,7 @@
   import Retirement from "./Retirement.svelte";
   import Reconcile from "./Reconcile.svelte";
   import Goals from "./Goals.svelte";
+  import Wishlist from "./Wishlist.svelte";
   import Planning from "./Planning.svelte";
   import CashCalendar from "./CashCalendar.svelte";
   import AiReview from "./AiReview.svelte";
@@ -75,6 +76,7 @@
       label: "Plans",
       pages: [
         ["goals", "Goals"],
+        ["wishlist", "Wishlist"],
         ["planning", "Planning"],
         ["aireview", "AI Review"],
       ],
@@ -411,6 +413,8 @@
     />
   {:else if tab === "goals" && view}
     <Goals goals={view.goals} totals={view.goalTotals} buckets={view.buckets} onchanged={load} />
+  {:else if tab === "wishlist" && view}
+    <Wishlist {revision} buckets={view.buckets} budget={view.budget} onchanged={load} />
   {:else if tab === "spending"}
     <Spending {revision} onchanged={load} />
   {:else if tab === "planning"}

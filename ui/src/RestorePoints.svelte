@@ -73,6 +73,7 @@
       [p.report.buckets, "bucket"],
       [p.report.holdings, "holding"],
       [p.report.goals, "goal"],
+      [p.report.wishes, "wishlist item"],
       [p.report.reconciliations, "statement"],
     ]
       .filter(([n]) => (n as number) > 0)

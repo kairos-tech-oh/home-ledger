@@ -18,6 +18,8 @@ pub struct ImportReport {
     pub buckets: usize,
     pub holdings: usize,
     pub goals: usize,
+    #[serde(default)]
+    pub wishes: usize,
     pub templates: usize,
     pub reconciliations: usize,
     /// Rows that could not be cleaned, named so they can be chased in the
@@ -35,6 +37,7 @@ impl ImportReport {
             + self.buckets
             + self.holdings
             + self.goals
+            + self.wishes
             + self.templates
             + self.reconciliations
     }
@@ -132,6 +135,16 @@ pub fn read(raw: &[u8]) -> Result<Imported, WriteError> {
         }
     }
 
+    let wishes = std::mem::take(&mut ledger.wishes);
+    for record in wishes {
+        let id = record.id.clone();
+        let label = describe("wish", &record.name, &id);
+        match clean::wish(record, &id) {
+            Ok(clean) => ledger.wishes.push(clean),
+            Err(e) => skipped.push(format!("{label}: {e}")),
+        }
+    }
+
     let templates = std::mem::take(&mut ledger.templates);
     for record in templates {
         let id = record.id.clone();
@@ -155,6 +168,7 @@ pub fn read(raw: &[u8]) -> Result<Imported, WriteError> {
     report.accounts = ledger.accounts.len();
     report.holdings = ledger.investments.len();
     report.goals = ledger.goals.len();
+    report.wishes = ledger.wishes.len();
     report.templates = ledger.templates.len();
     report.reconciliations = ledger.reconciliations.len();
     report.income = ledger.income.len();

@@ -49,6 +49,7 @@ pub(crate) fn record(ledger: &Ledger, kind: Kind, id: &str) -> Option<Value> {
         Kind::Bucket => find_json(&ledger.buckets, id, |a| &a.id),
         Kind::Holding => find_json(&ledger.investments, id, |a| &a.id),
         Kind::Goal => find_json(&ledger.goals, id, |a| &a.id),
+        Kind::Wish => find_json(&ledger.wishes, id, |a| &a.id),
         Kind::Template => find_json(&ledger.templates, id, |a| &a.id),
     }
 }

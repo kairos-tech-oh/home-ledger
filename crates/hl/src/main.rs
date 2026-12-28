@@ -123,6 +123,9 @@ enum Command {
     Income,
     /// Goals and how far along each is.
     Goals,
+    /// The wishlist: when each wish could be bought from its bucket.
+    #[command(alias = "wishlist")]
+    Wishes,
     /// Holdings and what they are worth.
     Holdings,
     /// Retirement accounts.
@@ -176,7 +179,7 @@ enum Command {
     Export {
         #[arg(long, default_value = "json")]
         format: String,
-        /// accounts, income, budget, buckets, investments, goals, reconciliations…
+        /// accounts, income, budget, buckets, investments, goals, wishes, reconciliations…
         collection: Option<String>,
     },
 
@@ -593,6 +596,7 @@ async fn run(cli: Cli) -> Outcome {
         Command::Budget => read::budget(&s).await,
         Command::Income => read::income(&s).await,
         Command::Goals => read::goals(&s).await,
+        Command::Wishes => read::wishes(&s).await,
         Command::Holdings => read::holdings(&s).await,
         Command::Retirement => read::retirement(&s).await,
         Command::Draws { action } => match action {

@@ -146,6 +146,11 @@ pub fn scramble(real: &Ledger, seed: u64) -> Ledger {
     for g in l.goals.iter_mut() {
         g.target_amount = g.target_amount.map(|m| scale(m, factor(seed, &g.id)));
     }
+    for w in l.wishes.iter_mut() {
+        let f = factor(seed, &w.id);
+        w.price = w.price.map(|m| scale(m, f));
+        w.paid = w.paid.map(|m| scale(m, f));
+    }
     for t in l.templates.iter_mut() {
         let f = factor(seed, &t.id);
         for item in t.items.iter_mut() {
@@ -301,6 +306,12 @@ mod tests {
                 ..Default::default()
             });
         }
+        l.wishes.push(ledger_domain::records::Wish {
+            id: "w".repeat(32),
+            price: Some(Money::from(400)),
+            paid: Some(Money::from(380)),
+            ..Default::default()
+        });
         l.reconciliations.push(Reconciliation {
             id: "r".repeat(32),
             balance: Money::from(30),
@@ -331,6 +342,9 @@ mod tests {
         for (r, f) in real.buckets.iter().zip(&fake.buckets) {
             assert!(moved(r.current_total, f.current_total), "{}", r.name);
         }
+        let (r, f) = (&real.wishes[0], &fake.wishes[0]);
+        assert!(moved(r.price.unwrap(), f.price.unwrap()));
+        assert!(moved(r.paid.unwrap(), f.paid.unwrap()));
         // The account still holds exactly what its buckets hold.
         let sum: Money = fake.buckets.iter().map(|b| b.current_total).sum();
         assert_eq!(fake.accounts[0].total, Some(sum));
