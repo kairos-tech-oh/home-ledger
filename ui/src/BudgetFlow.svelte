@@ -199,6 +199,13 @@
     else if (n.line) onedit(n.line);
   }
 
+  /** The type a band belongs to: the one it runs into, or out of to a line. */
+  const typeOf = (l: Link) => l.to.type ?? l.from.type;
+
+  /** How far a block's label reaches, so the whole of it takes the click and
+   * not just the strokes of its letters. */
+  const labelRoom = (n: Node) => (n.col === 3 ? RIGHT - NODE : Math.min(180, x[3] - x[2] - NODE));
+
   const lit = (id: string) => !hover || hover.ids.includes(id);
 </script>
 
@@ -209,14 +216,19 @@
     <svg width={Math.max(width, LEFT + RIGHT + 300)} height={chart.height} role="img"
       aria-label="Monthly income flowing into budget types and lines">
       {#each chart.links as l (l.from.id + l.to.id)}
+        {@const type = typeOf(l)}
+        <!-- The block it leads to does the same from the keyboard. -->
+        <!-- svelte-ignore a11y_click_events_have_key_events -->
         <path
           class="band"
+          class:clickable={!!type}
+          onclick={() => type && onfold(type)}
           d={band(l)}
           fill={l.to.id === "hub" ? l.from.colour : l.to.colour}
           opacity={lit(l.from.id) && lit(l.to.id) ? (hover ? 0.6 : 0.32) : 0.1}
           role="presentation"
           onpointermove={(e) =>
-            show(e, `${l.from.name} → ${l.to.name}`, [`${money(l.value.toFixed(2))} a month`, share(l.value)], [l.from.id, l.to.id])}
+            show(e, `${l.from.name} → ${l.to.name}`, [`${money(l.value.toFixed(2))} a month`, [share(l.value), type && `click to ${collapsed.has(type) ? "open" : "roll up"} ${type}`].filter(Boolean).join(" · ")], [l.from.id, l.to.id])}
           onpointerleave={() => (hover = null)}
         />
       {/each}
@@ -238,6 +250,9 @@
           onpointerleave={() => (hover = null)}
         >
           <rect x={x[n.col] - 4} y={n.y - 3} width={NODE + 8} height={n.h + 6} fill="transparent" />
+          {#if clickable}
+            <rect x={x[n.col]} y={n.y + n.h / 2 - SLOT / 2} width={NODE + labelRoom(n)} height={SLOT} fill="transparent" />
+          {/if}
           <rect x={x[n.col]} y={n.y} width={NODE} height={n.h} rx="2" fill={n.colour} />
           {#if n.col === 0}
             <text x={x[0] - 8} y={n.y + n.h / 2} text-anchor="end" dominant-baseline="middle">
@@ -297,8 +312,13 @@
   .clickable {
     cursor: pointer;
   }
+  /* Marked on the block itself; a box around the group would cross the bands. */
+  .node:focus {
+    outline: none;
+  }
   .clickable:focus-visible rect:last-of-type {
-    outline: 2px solid var(--accent);
+    stroke: var(--text);
+    stroke-width: 2px;
   }
   .tip {
     position: absolute;
