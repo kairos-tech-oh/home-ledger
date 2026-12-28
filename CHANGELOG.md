@@ -22,6 +22,11 @@ described here but have no tags of their own.
   it; what left the list is kept below it and can be put back. Wishes count
   towards no goal, total or AI review. `hl wishes` shows the list.
 
+### Fixed
+- The planned draws window on the Budget page no longer runs past its own right
+  edge, its fields are spaced like every other form, and a long schedule wraps
+  instead of being cut off.
+
 ## [0.6.2] - 2026-12-27
 
 ### Added
