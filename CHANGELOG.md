@@ -10,6 +10,13 @@ described here but have no tags of their own.
 
 ## [Unreleased]
 
+## [0.6.4] - 2026-12-28
+
+### Fixed
+- In the Budget page's Flow view, clicking anywhere on a type's band or label
+  rolls its lines up or opens them again. Only the narrow block and the letters
+  of its name used to take the click.
+
 ## [0.6.3] - 2026-12-28
 
 ### Added

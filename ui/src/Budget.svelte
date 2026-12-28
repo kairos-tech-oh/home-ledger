@@ -406,8 +406,8 @@
     onedit={(line) => edit(line)}
   />
   <p class="note">
-    Hover a band or a block for its share of income. Click a type to roll its lines up or open
-    them again, and click a line to edit it.
+    Hover a band or a block for its share of income. Click a type, or any band
+    of its color, to roll its lines up or open them again, and click a line to edit it.
   </p>
 {:else}
 {#each grouped as group (group.type)}
