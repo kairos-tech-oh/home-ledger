@@ -85,8 +85,9 @@ share would have proposed wiping the ledger.
 
 ### The screens
 
-Thirteen tabs: Dashboard, Accounts, Holdings, Retirement, Income, Budget,
-Buckets, Statements, Spending, Goals, Planning, History, Storage. Each
+Fourteen tabs: Dashboard, Accounts, Holdings, Retirement, Income, Budget,
+Buckets, Statements, Spending, Goals, Wishlist, Planning, History,
+Storage. Each
 list-shaped tab toggles between cards and a table.
 Colour means something and only that: a name is white, green is money held,
 red is money owed, a pill's colour is its category.
@@ -115,6 +116,11 @@ red is money owed, a pill's colour is its category.
   source of truth like the history, and the plugin's `snapshots.json` can be
   imported under Storage.
 - **Goals** — a target and the bucket behind it; progress follows the bucket.
+- **Wishlist** — things wanted but not committed to, kept out of the goals and
+  their totals. Each says when its bucket's cash could cover it without leaving
+  a planned draw short over the following year, alone and after the wishes
+  ahead of it on the same bucket. A wish leaves by being bought, made a goal,
+  planned as a draw, or dropped.
 - **Planning** — every bucket carried forward to a date: budget in, planned
   draws out, against its target.
 - **Planned draws** — **Draws** on a budget line adds, changes and deletes

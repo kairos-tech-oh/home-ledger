@@ -39,6 +39,10 @@ pub struct Ledger {
     pub investments: Vec<Holding>,
     #[serde(default)]
     pub goals: Vec<Goal>,
+    // Absent when empty, so a document from before the wishlist reads and
+    // writes back unchanged.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub wishes: Vec<Wish>,
     #[serde(default)]
     pub templates: Vec<Template>,
     #[serde(default)]
@@ -88,6 +92,7 @@ impl Default for Ledger {
             buckets: Vec::new(),
             investments: Vec::new(),
             goals: Vec::new(),
+            wishes: Vec::new(),
             templates: Vec::new(),
             reconciliations: Vec::new(),
             budget_types: default_budget_types(),
@@ -159,6 +164,12 @@ mod tests {
         assert!(ledger.passthrough.contains_key("recipes"));
         let out = String::from_utf8(ledger.to_bytes().unwrap()).unwrap();
         assert!(out.contains("soup"));
+    }
+
+    #[test]
+    fn a_ledger_with_no_wishes_does_not_gain_a_key_for_them() {
+        let out = String::from_utf8(Ledger::default().to_bytes().unwrap()).unwrap();
+        assert!(!out.contains("wishes"), "{out}");
     }
 
     #[test]

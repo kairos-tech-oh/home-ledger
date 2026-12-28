@@ -10,6 +10,7 @@ const pages = [
   ["Cash flow", "Statements"],
   ["Cash flow", "Spending"],
   ["Plans", "Goals"],
+  ["Plans", "Wishlist"],
   ["Plans", "Planning"],
   ["Ledger", "History"],
   ["Ledger", "Settings"],

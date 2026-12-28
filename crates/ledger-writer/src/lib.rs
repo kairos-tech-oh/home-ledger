@@ -23,6 +23,7 @@ mod templates;
 mod themes;
 mod types;
 pub mod undo;
+mod wishes;
 
 pub use layout::IncomeShareIn;
 pub use types::TypeList;
@@ -60,6 +61,7 @@ pub enum Kind {
     Bucket,
     Holding,
     Goal,
+    Wish,
     Template,
 }
 
@@ -73,6 +75,7 @@ impl Kind {
             Kind::Bucket => "savings bucket",
             Kind::Holding => "holding",
             Kind::Goal => "goal",
+            Kind::Wish => "wish",
             Kind::Template => "budget template",
         }
     }
@@ -85,6 +88,7 @@ impl Kind {
             Kind::Bucket => caps::BUCKETS,
             Kind::Holding => caps::INVESTMENTS,
             Kind::Goal => caps::GOALS,
+            Kind::Wish => caps::WISHES,
             Kind::Template => caps::TEMPLATES,
         }
     }
@@ -288,6 +292,38 @@ pub enum Op {
         budget_id: String,
         id: String,
     },
+    /// Start saving for a wish: a goal made from it, and the wish off the
+    /// list. The goal takes the wish's own id, so a queued edit replayed
+    /// makes the same goal, and one wish never makes two.
+    WishGoal {
+        id: String,
+        /// The person's own calendar day, for when it left the list.
+        #[serde(default)]
+        on: String,
+    },
+    /// Plan the day a wish is bought: a one-time draw under a budget line,
+    /// under the wish's own id, and the wish off the list.
+    WishDraw {
+        id: String,
+        budget_id: String,
+        /// The day the money leaves.
+        date: String,
+        #[serde(default)]
+        on: String,
+    },
+    /// A wish bought. With a bucket named the money is spent out of it, as
+    /// `BucketSpend` does; without one no balance changes.
+    WishBuy {
+        id: String,
+        #[serde(default)]
+        paid: Option<Money>,
+        #[serde(default)]
+        bucket_id: String,
+        #[serde(default)]
+        cover: Option<reconcile::Cover>,
+        #[serde(default)]
+        on: String,
+    },
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -401,6 +437,20 @@ impl Writer {
                 record,
             } => self.draw_set(ledger, budget_id, id, record)?,
             Op::DrawDelete { budget_id, id } => self.draw_delete(ledger, budget_id, id)?,
+            Op::WishGoal { id, on } => self.wish_goal(ledger, id, on)?,
+            Op::WishDraw {
+                id,
+                budget_id,
+                date,
+                on,
+            } => self.wish_draw(ledger, id, budget_id, date, on)?,
+            Op::WishBuy {
+                id,
+                paid,
+                bucket_id,
+                cover,
+                on,
+            } => self.wish_buy(ledger, id, *paid, bucket_id, cover.as_ref(), on)?,
         };
         // A line kept as a share of income follows the income, whichever
         // edit moved it, and the history says so.
@@ -467,6 +517,7 @@ impl Writer {
             Kind::Bucket => find_json(&ledger.buckets, &wanted, |a| &a.id),
             Kind::Holding => find_json(&ledger.investments, &wanted, |a| &a.id),
             Kind::Goal => find_json(&ledger.goals, &wanted, |a| &a.id),
+            Kind::Wish => find_json(&ledger.wishes, &wanted, |a| &a.id),
             Kind::Template => find_json(&ledger.templates, &wanted, |a| &a.id),
         };
 
@@ -488,6 +539,7 @@ impl Writer {
                 Kind::Bucket => ledger.buckets.len(),
                 Kind::Holding => ledger.investments.len(),
                 Kind::Goal => ledger.goals.len(),
+                Kind::Wish => ledger.wishes.len(),
                 Kind::Template => ledger.templates.len(),
             };
             if count >= kind.limit() {
@@ -549,6 +601,11 @@ impl Writer {
                 let name = record.name.clone();
                 (store(&mut ledger.goals, record, |a| &a.id)?, name)
             }
+            Kind::Wish => {
+                let record = wishes::prepare(from_json(&merged)?, keep)?;
+                let name = record.name.clone();
+                (store(&mut ledger.wishes, record, |a| &a.id)?, name)
+            }
             Kind::Template => {
                 let record = clean::template(from_json(&merged)?, keep)?;
                 let name = record.name.clone();
@@ -594,6 +651,7 @@ impl Writer {
             Kind::Bucket => take(&mut ledger.buckets, &wanted, |a| &a.id).map(|a| a.name),
             Kind::Holding => take(&mut ledger.investments, &wanted, |a| &a.id).map(|a| a.name),
             Kind::Goal => take(&mut ledger.goals, &wanted, |a| &a.id).map(|a| a.name),
+            Kind::Wish => take(&mut ledger.wishes, &wanted, |a| &a.id).map(|a| a.name),
             Kind::Template => take(&mut ledger.templates, &wanted, |a| &a.id).map(|a| a.name),
         };
         let Some(name) = gone else {
@@ -1138,6 +1196,11 @@ pub fn this_month() -> String {
     format!("{:04}-{:02}", now.year(), u8::from(now.month()))
 }
 
+/// Today in UTC, for an edit that did not say the person's own day.
+pub(crate) fn today() -> String {
+    now_iso()[..10].to_string()
+}
+
 /// UTC, to the second. Audit entries are ordered and read by people; a
 /// sub-second timestamp would add noise and no information.
 pub fn now_iso() -> String {
@@ -1322,6 +1385,11 @@ fn unlink(ledger: &mut Ledger, kind: Kind, id: &str) {
                     goal.bucket_id.clear();
                 }
             }
+            for wish in ledger.wishes.iter_mut() {
+                if wish.bucket_id == id {
+                    wish.bucket_id.clear();
+                }
+            }
             // A bucket that was covered by this one goes back to asking.
             for bucket in ledger.buckets.iter_mut() {
                 if bucket.cover_bucket_id == id {
@@ -1347,7 +1415,7 @@ fn unlink(ledger: &mut Ledger, kind: Kind, id: &str) {
                 }
             }
         }
-        Kind::Budget | Kind::Holding | Kind::Goal | Kind::Template => {}
+        Kind::Budget | Kind::Holding | Kind::Goal | Kind::Wish | Kind::Template => {}
     }
 }
 
@@ -1417,6 +1485,7 @@ mod tests {
             Kind::Bucket => ledger.buckets.last().unwrap().id.clone(),
             Kind::Holding => ledger.investments.last().unwrap().id.clone(),
             Kind::Goal => ledger.goals.last().unwrap().id.clone(),
+            Kind::Wish => ledger.wishes.last().unwrap().id.clone(),
             Kind::Template => ledger.templates.last().unwrap().id.clone(),
         }
     }

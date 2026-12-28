@@ -41,6 +41,8 @@ const ALLOWED: &[&str] = &[
     "budget",
     "income",
     "goals",
+    "wishes",
+    "wishlist",
     "holdings",
     "retirement",
     "statements",
