@@ -10,6 +10,8 @@ described here but have no tags of their own.
 
 ## [Unreleased]
 
+## [0.6.3] - 2026-12-28
+
 ### Added
 - **A wishlist** under Plans → Wishlist, for things you want but have not
   committed to. Give a wish a price, a priority, a link and the bucket you
