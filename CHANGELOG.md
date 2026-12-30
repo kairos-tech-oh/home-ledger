@@ -10,6 +10,8 @@ described here but have no tags of their own.
 
 ## [Unreleased]
 
+## [0.6.5] - 2026-12-30
+
 ### Added
 - A budget line that feeds a bucket shows that bucket's total beside it, in the
   Budget page's Cards and Table views and on hover in its Flow view.
