@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { keptFolds } from "./folds";
   import Modal from "./Modal.svelte";
   import {
     ledger,
@@ -32,7 +33,9 @@
   let dialog = $state<Dialog | null>(null);
   let wish = $state<WishView | null>(null);
   let deleting = $state<{ id: string; name: string } | null>(null);
-  let showClosed = $state(false);
+  // Starts closed, so what is kept is that it was opened.
+  const opened = keptFolds("wishlist");
+  const showClosed = $derived(opened.set.has("closed"));
   let busy = $state(false);
   let error = $state("");
 
@@ -331,7 +334,7 @@
       </label>
       <p class="note">
         With a price and a bucket, the list says when that bucket could cover it. Wishes on the same
-        bucket go by priority, then by which has waited longest.
+        bucket go by priority, then by price, highest first.
       </p>
       <label class="field">
         <span>Link</span>
@@ -549,7 +552,7 @@
   {/if}
 
   {#if view.closed.length > 0}
-    <button class="group-head fold" onclick={() => (showClosed = !showClosed)} aria-expanded={showClosed}>
+    <button class="group-head fold" onclick={() => opened.toggle("closed")} aria-expanded={showClosed}>
       <span class="chevron">{showClosed ? "▾" : "▸"}</span>
       <span>Off the list</span>
       <span class="group-count">{view.closed.length}</span>

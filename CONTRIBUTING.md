@@ -91,8 +91,9 @@ or change the spec with it.
 
 ### Before you open a pull request
 
-Open it against **`develop`**, the default branch. `main` only takes release
-pull requests from `develop`; see [docs/RELEASING.md](docs/RELEASING.md).
+Open it against **`develop`**. GitHub suggests `main`, the default branch, so
+change the base when you open it. `main` only takes release pull requests from
+`develop`; see [docs/RELEASING.md](docs/RELEASING.md).
 
 ```sh
 npm run check          # svelte-check, cargo fmt, clippy with -D warnings, tests

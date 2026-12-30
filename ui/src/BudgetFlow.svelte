@@ -23,13 +23,16 @@
     income,
     collapsed,
     colourOf,
+    bucketTotal,
     onfold,
     onedit,
   }: {
     groups: Group[];
     income: IncomeView[];
-    collapsed: Set<string>;
+    collapsed: ReadonlySet<string>;
     colourOf: (type: string) => string;
+    /** What the bucket a line feeds comes to; empty when it feeds none. */
+    bucketTotal: (line: BudgetView) => string;
     onfold: (type: string) => void;
     onedit: (line: BudgetView) => void;
   } = $props();
@@ -105,7 +108,7 @@
           name: item.name,
           value: iv,
           colour,
-          note: [share(iv), item.bucketName && `feeds ${item.bucketName}`, "click to edit"]
+          note: [share(iv), item.bucketName && `feeds ${item.bucketName}`, bucketTotal(item), "click to edit"]
             .filter(Boolean)
             .join(" · "),
           line: item,

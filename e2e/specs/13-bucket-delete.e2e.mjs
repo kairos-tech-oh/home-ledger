@@ -10,12 +10,19 @@ import {
   shows,
 } from "../support/app.mjs";
 
+/** Clicks a card's button once it shows and can be pressed: a card just saved
+ * is drawn, and its buttons freed, a moment after the form closes. */
 const onCard = async (name, title) => {
-  const [b] = await allShown(
-    `//article[contains(concat(" ", @class, " "), " card ")][.//button[normalize-space()="${name}"]]//button[@title="${title}"]`,
+  const selector = `//article[contains(concat(" ", @class, " "), " card ")][.//button[normalize-space()="${name}"]]//button[@title="${title}"]`;
+  let found;
+  await browser.waitUntil(
+    async () => {
+      [found] = await allShown(selector);
+      return found !== undefined && (await found.isEnabled());
+    },
+    { timeoutMsg: `no "${title}" button to press on the ${name} card` },
   );
-  if (!b) throw new Error(`no "${title}" button on the ${name} card`);
-  await b.click();
+  await found.click();
 };
 
 describe("deleting a bucket", () => {

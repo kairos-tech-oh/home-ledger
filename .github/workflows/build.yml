@@ -34,7 +34,9 @@ jobs:
           components: rustfmt, clippy
       # Pull requests read the cache develop saved but do not add their own:
       # the repository's cache space is 10 GB, and one debug target is ~2 GB.
-      # develop is the default branch, so every pull request can read it.
+      # A pull request reads the caches of its base branch and of main, the
+      # default branch, so those into develop find it; a release pull request
+      # into main does not, and builds from scratch.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           save-if: ${{ github.ref == 'refs/heads/develop' }}
