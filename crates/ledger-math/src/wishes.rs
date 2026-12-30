@@ -117,7 +117,8 @@ fn priced(wish: &Wish) -> Option<Money> {
 }
 
 /// The wishes still on the list, most wanted first; between two wanted as
-/// much, the one waiting longest.
+/// much, the higher price, with those not priced yet last; at the same price,
+/// the one waiting longest.
 pub fn wishes_in_order(ledger: &Ledger) -> Vec<&Wish> {
     let rank = |w: &Wish| {
         WISH_PRIORITIES
@@ -133,6 +134,7 @@ pub fn wishes_in_order(ledger: &Ledger) -> Vec<&Wish> {
     rows.sort_by(|a, b| {
         rank(a)
             .cmp(&rank(b))
+            .then_with(|| priced(b).cmp(&priced(a)))
             .then_with(|| a.added_on.cmp(&b.added_on))
             .then_with(|| a.name.cmp(&b.name))
             .then_with(|| a.id.cmp(&b.id))
@@ -367,7 +369,27 @@ mod tests {
     }
 
     #[test]
-    fn equal_priorities_go_to_the_one_waiting_longest() {
+    fn equal_priorities_go_to_the_higher_price_and_the_unpriced_come_last() {
+        let mut unpriced = wish("unpriced", 0, "medium", "2020-01-01");
+        unpriced.price = None;
+        let got = outlook(
+            ledger(0, None, vec![]),
+            vec![
+                unpriced,
+                wish("cheap", 9, "medium", "2020-01-01"),
+                wish("dear", 100, "medium", "2026-12-01"),
+                wish("low", 5_000, "low", "2020-01-01"),
+                wish("high", 1, "high", "2026-12-30"),
+            ],
+        );
+        let ids: Vec<_> = got.iter().map(|w| w.id.as_str()).collect();
+        assert_eq!(ids, ["high", "dear", "cheap", "unpriced", "low"]);
+        // The queue for the bucket follows the same order.
+        assert_eq!(got[2].ahead, ["high", "dear"]);
+    }
+
+    #[test]
+    fn equal_priorities_and_prices_go_to_the_one_waiting_longest() {
         let l = ledger(0, None, vec![]);
         let got = outlook(
             l,

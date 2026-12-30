@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { SvelteSet } from "svelte/reactivity";
+  import { keptFolds } from "./folds";
   import { ledger, money, wholeMoney, type PlanningView } from "./ledger";
 
   // Re-read whenever the ledger changes underneath, so an edit elsewhere shows.
@@ -23,7 +23,8 @@
   let target = $state(isoIn(12));
   let plan = $state<PlanningView | null>(null);
   let error = $state("");
-  const open = new SvelteSet<string>();
+  // Buckets start closed here, so what is kept is which were opened.
+  const { set: open, toggle } = keptFolds("planning");
 
   const valid = $derived(/^\d{4}-\d{2}-\d{2}$/.test(target) && target > isoIn(0));
 
@@ -45,11 +46,6 @@
       })
       .catch((e) => (error = String(e)));
   });
-
-  function toggle(id: string) {
-    if (open.has(id)) open.delete(id);
-    else open.add(id);
-  }
 
   const negative = (value: string) => value.startsWith("-");
 

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { keepLayout, layoutOf, type Layout } from "./layout";
-  import { SvelteSet } from "svelte/reactivity";
+  import { keptFolds } from "./folds";
   import Modal from "./Modal.svelte";
   import HoldingDetail from "./HoldingDetail.svelte";
   import HoldingForm from "./HoldingForm.svelte";
@@ -126,30 +126,7 @@
 
   // Accounts folded down to their heading and subtotal. Kept on this machine,
   // by account name, so a long list stays tidy from one visit to the next.
-  const FOLDED_KEY = "home-ledger.holdings-folded";
-  const folded = new SvelteSet<string>(readFolded());
-
-  function readFolded(): string[] {
-    try {
-      const saved = JSON.parse(localStorage.getItem(FOLDED_KEY) ?? "[]");
-      return Array.isArray(saved) ? saved.filter((n) => typeof n === "string") : [];
-    } catch {
-      return [];
-    }
-  }
-
-  function keepFolded() {
-    try {
-      localStorage.setItem(FOLDED_KEY, JSON.stringify([...folded]));
-    } catch {
-      // Storage refused: folding still works for this visit.
-    }
-  }
-
-  function fold(name: string) {
-    if (!folded.delete(name)) folded.add(name);
-    keepFolded();
-  }
+  const { set: folded, toggle: fold, setAll } = keptFolds("holdings");
 
   const totals = $derived.by(() => {
     const value = holdings.reduce((t, h) => t + Number(h.value), 0);
@@ -181,9 +158,7 @@
   const allFolded = $derived(grouped.length > 0 && grouped.every((g) => folded.has(g.name)));
 
   function foldAll() {
-    if (allFolded) for (const g of grouped) folded.delete(g.name);
-    else for (const g of grouped) folded.add(g.name);
-    keepFolded();
+    setAll(grouped.map((g) => g.name), !allFolded);
   }
 
   /// A fund with no live price is worth what it cost, which is worth saying.

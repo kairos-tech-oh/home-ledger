@@ -10,6 +10,20 @@ described here but have no tags of their own.
 
 ## [Unreleased]
 
+### Added
+- A budget line that feeds a bucket shows that bucket's total beside it, in the
+  Budget page's Cards and Table views and on hover in its Flow view.
+
+### Changed
+- Wishes of the same priority are listed by price, highest first, instead of by
+  which has waited longest. The order is also the one in which wishes on the
+  same bucket are counted as coming first. `hl wishes` follows it too.
+
+### Fixed
+- Sections folded on the Accounts and Budget pages stay folded after going to
+  another page and back, as they already did on Buckets and Holdings. Planning
+  and the Wishlist's "Off the list" likewise stay as they were left.
+
 ## [0.6.4] - 2026-12-28
 
 ### Fixed

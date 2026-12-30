@@ -1,7 +1,7 @@
 <script lang="ts">
   import { keepLayout, layoutOf, type Layout } from "./layout";
   import Modal from "./Modal.svelte";
-  import { SvelteSet } from "svelte/reactivity";
+  import { keptFolds } from "./folds";
   import TypesPanel from "./TypesPanel.svelte";
   import TemplatesPanel from "./TemplatesPanel.svelte";
   import PlannedDraws from "./PlannedDraws.svelte";
@@ -74,11 +74,7 @@
 
   // Sections rolled up by a click on their heading. Held apart from the view,
   // so switching between cards and table leaves them as they were.
-  const collapsed = new SvelteSet<string>();
-
-  function fold(type: string) {
-    if (!collapsed.delete(type)) collapsed.add(type);
-  }
+  const { set: collapsed, toggle: fold } = keptFolds("budget");
 
   // Grouped the way a budget is read: by what each line is filed under, in the
   // order the types are listed.
@@ -135,6 +131,12 @@
   function paidFrom(item: BudgetView): string {
     if (item.accountName) return item.accountName;
     return buckets.find((b) => b.id === item.bucketId)?.accountName ?? "";
+  }
+
+  /** What the bucket a line feeds comes to, or empty when it feeds none. */
+  function bucketTotal(item: BudgetView): string {
+    const bucket = buckets.find((b) => b.id === item.bucketId);
+    return bucket ? `${bucket.name} total ${money(bucket.total)}` : "";
   }
 
   function edit(item: BudgetView | null) {
@@ -402,6 +404,7 @@
     {income}
     {collapsed}
     colourOf={pillColour}
+    {bucketTotal}
     onfold={fold}
     onedit={(line) => edit(line)}
   />
@@ -442,6 +445,7 @@
           <div class="card-note">
             {item.split.map((s) => `${s.owner} ${money(s.amount)}`).join(" · ")}
           </div>
+          {#if bucketTotal(item)}<div class="card-note" data-bucket-total>{bucketTotal(item)}</div>{/if}
           <div class="card-actions">
             <button class="bare" onclick={() => (drawsFor = item.id)} disabled={busy}
             title="Bills, premiums and subscriptions this line pays for"
@@ -476,7 +480,7 @@
         </div>
         <span class="row-amount">
           {money(item.monthlyAmount)}
-          {#if item.bucketName}<span class="muted bucket">{item.bucketName}</span>{/if}
+          {#if bucketTotal(item)}<span class="muted bucket" data-bucket-total>{bucketTotal(item)}</span>{/if}
         </span>
         <div class="row-actions">
           <button class="bare" onclick={() => (drawsFor = item.id)} disabled={busy}
