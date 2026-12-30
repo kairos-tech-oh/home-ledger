@@ -14,7 +14,7 @@
   } from "./ledger";
   import Modal from "./Modal.svelte";
   import { largestFirst } from "./order";
-  import { SvelteSet } from "svelte/reactivity";
+  import { keptFolds } from "./folds";
 
   let {
     buckets,
@@ -139,37 +139,12 @@
 
   // Accounts folded down to their heading and total. Kept on this machine, by
   // account id, so a long list stays tidy from one visit to the next.
-  const FOLDED_KEY = "home-ledger.buckets-folded";
-  const collapsed = new SvelteSet<string>(readFolded());
-
-  function readFolded(): string[] {
-    try {
-      const saved = JSON.parse(localStorage.getItem(FOLDED_KEY) ?? "[]");
-      return Array.isArray(saved) ? saved.filter((n) => typeof n === "string") : [];
-    } catch {
-      return [];
-    }
-  }
-
-  function keepFolded() {
-    try {
-      localStorage.setItem(FOLDED_KEY, JSON.stringify([...collapsed]));
-    } catch {
-      // Storage refused: folding still works for this visit.
-    }
-  }
-
-  function fold(key: string) {
-    if (!collapsed.delete(key)) collapsed.add(key);
-    keepFolded();
-  }
+  const { set: collapsed, toggle: fold, setAll } = keptFolds("buckets");
 
   const allFolded = $derived(grouped.length > 0 && grouped.every((g) => collapsed.has(g.key)));
 
   function foldAll() {
-    if (allFolded) for (const g of grouped) collapsed.delete(g.key);
-    else for (const g of grouped) collapsed.add(g.key);
-    keepFolded();
+    setAll(grouped.map((g) => g.key), !allFolded);
   }
 
   const totals = $derived.by(() => {

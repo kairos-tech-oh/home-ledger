@@ -1,6 +1,6 @@
 <script lang="ts">
   import { keepLayout, layoutOf, type Layout } from "./layout";
-  import { SvelteSet } from "svelte/reactivity";
+  import { keptFolds } from "./folds";
   import AccountForm from "./AccountForm.svelte";
   import { accountKinds, kindLabel, ledger, money, type AccountView } from "./ledger";
   import type { Overview } from "./lib";
@@ -31,11 +31,7 @@
 
   const open = $derived(adding || editing !== null);
 
-  const collapsed = new SvelteSet<string>();
-
-  function fold(kind: string) {
-    if (!collapsed.delete(kind)) collapsed.add(kind);
-  }
+  const { set: collapsed, toggle: fold } = keptFolds("accounts");
 
   function close() {
     adding = false;
