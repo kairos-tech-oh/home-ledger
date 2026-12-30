@@ -16,6 +16,8 @@ describe("folded sections", () => {
   ]) {
     it(`stay folded on ${page[1]} after going to another page`, async () => {
       await openPage(...page);
+      // The view is kept from one spec to the next, and Flow has no headings.
+      if (page[1] === "Budget") await press("Table");
       const before = await states();
       if (before[0] !== "true") throw new Error("the first section did not start open");
       await (await headings())[0].click();
